@@ -1,0 +1,12 @@
+{
+  "command": "node",
+  "args": [
+    "main.mjs"
+  ],
+  "restart_policy": "always",
+  "has_web_ui": false,
+  "env": {
+    "NODE_USE_ENV_PROXY": "0",
+    "AGY_NATIVE_PANELS_VERSION": "1.0.0"
+  }
+}

@@ -1,0 +1,79 @@
+﻿# dsh2agy-native-panels
+
+> 版本 `1.0.0` | Node.js `>=20` | 零第三方依赖
+
+Antigravity 原生面板宿主：把本机 MCP App（如 Agy-DSH通信、记忆库、小江挂件）从远程沙箱迁移到本机回环 HTTP iframe，通过本地 sidecar 预热 MCP 服务，并经 CDP 在主窗口注入原生侧栏入口。
+
+## 主要功能
+
+- **声明式面板发现**：扫描 `~/.gemini/config/plugins/*/native-panel.json` 动态加载面板，未提供清单时保留三款内建兼容定义（`pilot`、`memory`、`whale`）。
+- **双模传输**：优先连接上游插件的共享 HTTP 桥（`native-bridge.json`），中断或未就绪时自动回退私有 stdio 子进程，恢复后自动切回。
+- **内置迁移 Skill**：`skills/dsh2agy-migrate/SKILL.md` 提供标准化四阶段迁移流程（查重 → 校验可行性 → 最小适配层迁移 → 对接面板并激活验收），附带 DSH 插件迁移参考表。
+- **可扩展接口**：支持 `capabilities` 与 `integration` 清单扩展字段，提供热重扫与接口查询 HTTP 端点。
+
+## 目录结构
+
+```text
+plugin.json                       插件清单
+package.json                      包定义（npm test）
+sidecars/native-panels/           常驻侧车入口与配置
+lib/                              注册表、进程池、回环 HTTP、CDP 注入与协议桥
+skills/dsh2agy-migrate/SKILL.md   DSH → AGY 四阶段迁移 Skill
+assets/                           插件与后备面板图标
+tests/                            单元、集成与 Chromium E2E 测试
+```
+
+## 常用 HTTP 接口（仅监听 `127.0.0.1`，需 `?token=`）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/healthz` | 宿主与进程池健康状态 |
+| `GET` | `/api/panels` | 列出已发现面板及公开状态 |
+| `GET` | `/api/panels/:id/status` | 查询单个面板状态 |
+| `POST` | `/api/panels/:id/refresh` | 刷新面板快照 / HTML |
+| `POST` | `/api/bridge` | 转发 MCP App JSON-RPC 调用 |
+| `GET` | `/panel/:id` | 返回注入宿主桥脚本的回环 HTML iframe |
+| `GET` | `/api/interfaces` | 查询宿主版本、接口、模式与预留钩子 |
+| `POST` | `/api/registry/rescan` | 立即重扫插件目录并热更新 |
+
+预留事件端点：`POST /api/events/:hook`（`onContextChange`、`onQuotaReset`、`onSessionStart`、`onThemeChange`、`onCostTick`、`onBranchChange`）。
+
+## 面板清单示例（`native-panel.json`）
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "demo",
+  "title": "示例面板",
+  "order": 40,
+  "icon": "assets/logo.svg",
+  "capabilities": ["mcp-app", "shared-bridge"],
+  "integration": {
+    "dshPlugin": "dsh-demo",
+    "mode": "hybrid",
+    "minNode": ">=20",
+    "dataDir": "~/.gemini/antigravity/plugin_data/dsh2agy-demo",
+    "reservedHooks": ["onSessionStart", "onThemeChange"]
+  },
+  "mcp": {
+    "command": "node",
+    "args": ["dist/mcp-server.mjs"],
+    "env": {}
+  },
+  "panel": {
+    "resourceUri": "ui://demo/app.html",
+    "resourceUriFallback": null,
+    "initTool": "demo_open_ui",
+    "initArgs": {},
+    "bridgeFile": "~/.gemini/antigravity/plugin_data/dsh2agy-demo/native-bridge.json"
+  }
+}
+```
+
+## 测试与部署
+
+```bash
+npm test
+```
+
+将插件目录（排除 `.git`、`node_modules`、`tests`）同步到 `~/.gemini/config/plugins/dsh2agy-native-panels` 即可加载。
