@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>示例面板</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .dsnp-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .dsnp-badge {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 9px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--mood-accent);
+      background: var(--mood-accent-soft);
+      border: 1px solid color-mix(in srgb, var(--mood-accent) 32%, transparent);
+    }
+    .dsnp-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .dsnp-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 16px 18px 28px;
+      display: grid;
+      gap: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .dsnp-card {
+      padding: 14px 16px;
+    }
+    .card-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .metric-value {
+      margin-top: 4px;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .form-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dsnp-input {
+      flex: 1 1 220px;
+      min-height: 34px;
+      padding: 0 11px;
+      border-width: 1px;
+      border-style: solid;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .dsnp-btn {
+      min-height: 34px;
+      padding: 0 14px;
+      border: 1px solid var(--glass-card-border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .status-line {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .hidden { display: none; }
+    @media (max-width: 560px) {
+      .dsnp-topbar { padding: 10px 12px; }
+      .container { padding: 12px 12px 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dsnp-topbar">
+    <div class="brand">
+      <h1>示例面板</h1>
+      <span class="dsnp-badge" id="mood-badge">tcb-style-s1</span>
+    </div>
+    <nav class="dsnp-tabs" role="tablist" aria-label="视图切换">
+      <button type="button" class="dsnp-tab active" role="tab" aria-selected="true" data-tab="overview">概览</button>
+      <button type="button" class="dsnp-tab" role="tab" aria-selected="false" data-tab="settings">设置</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section id="tab-overview" class="grid">
+      <article class="dsnp-card">
+        <div class="metric-label">当前主题</div>
+        <div class="metric-value" id="theme-value">dark</div>
+      </article>
+      <article class="dsnp-card">
+        <div class="metric-label">当前 Mood</div>
+        <div class="metric-value" id="mood-value">blue</div>
+      </article>
+      <article class="dsnp-card">
+        <div class="metric-label">示例计数</div>
+        <div class="metric-value" id="count-value">0</div>
+      </article>
+    </section>
+
+    <section id="tab-settings" class="dsnp-card hidden">
+      <h2 class="card-title">通过宿主调用 MCP 工具</h2>
+      <div class="form-row">
+        <input type="text" class="dsnp-input" id="endpoint-input" value="starter_get_status" aria-label="工具名称" />
+        <button type="button" class="dsnp-btn" id="theme-toggle">切换明暗预览</button>
+        <button type="button" class="dsnp-btn dsnp-btn-primary" id="call-btn">调用工具</button>
+      </div>
+      <div class="status-line" id="status-line">等待操作</div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.dsnp-tab');
+      var overview = document.getElementById('tab-overview');
+      var settings = document.getElementById('tab-settings');
+      var themeValue = document.getElementById('theme-value');
+      var moodValue = document.getElementById('mood-value');
+      var moodBadge = document.getElementById('mood-badge');
+      var countValue = document.getElementById('count-value');
+      var statusLine = document.getElementById('status-line');
+      var callCount = 0;
+
+      function syncMeta() {
+        var ds = document.documentElement.dataset;
+        var theme = ds.theme === 'light' ? 'light' : 'dark';
+        var mood = ds.mood || 'blue';
+        themeValue.textContent = theme;
+        moodValue.textContent = mood;
+        moodBadge.textContent = 'mood: ' + mood;
+      }
+
+      tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-tab');
+          tabs.forEach(function (item) {
+            var active = item === btn;
+            item.classList.toggle('active', active);
+            item.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          overview.classList.toggle('hidden', target !== 'overview');
+          settings.classList.toggle('hidden', target !== 'settings');
+        });
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        var ds = document.documentElement.dataset;
+        ds.theme = ds.theme === 'light' ? 'dark' : 'light';
+        syncMeta();
+      });
+
+      document.getElementById('call-btn').addEventListener('click', async function () {
+        var toolName = (document.getElementById('endpoint-input').value || '').trim();
+        var host = window.__DSH_NATIVE_PANELS_HOST__;
+        callCount += 1;
+        countValue.textContent = String(callCount);
+        if (!host || typeof host.callBridge !== 'function') {
+          statusLine.textContent = '本地预览模式（未接入宿主）';
+          return;
+        }
+        statusLine.textContent = '正在调用 ' + toolName + '...';
+        try {
+          await host.callBridge('tools/call', { name: toolName, arguments: {} });
+          statusLine.textContent = '调用成功：' + toolName;
+        } catch (err) {
+          statusLine.textContent = '调用失败：' + (err && err.message ? err.message : String(err));
+        }
+      });
+
+      window.addEventListener('message', function (event) {
+        if (event.data && event.data.type === 'dsh-native-panels:host-context') {
+          setTimeout(syncMeta, 0);
+        }
+      });
+
+      syncMeta();
+    })();
+  </script>
+</body>
+</html>

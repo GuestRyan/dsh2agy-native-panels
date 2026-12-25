@@ -115,3 +115,41 @@ test('local-http-host 注入 panel mood 与离线字体且不泄露 token', asyn
   assert.ok(text.includes('#fb923c'));
   assert.equal(text.includes(httpHost.token), false);
 });
+
+test('开发者规范文档与 panel-starter 参考模板符合 TCB_Style_S1 约束', () => {
+  const root = path.resolve(here, '..');
+  const readNoBom = (rel) => {
+    const buf = fs.readFileSync(path.join(root, rel));
+    assert.equal(
+      buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf,
+      false,
+      rel + ' must be UTF-8 without BOM',
+    );
+    return buf.toString('utf8');
+  };
+
+  const spec = readNoBom('docs/PANEL_STYLE_SPEC.md');
+  assert.ok(spec.includes('tcb-style-s1/1'));
+  assert.ok(spec.includes('font-family: "Google Sans Flex"'));
+  assert.ok(spec.includes('window.__DSH_NATIVE_PANELS_HOST__'));
+  assert.ok(spec.includes('com.google.antigravity/ui.entrypoints'));
+  assert.ok(spec.includes('examples/panel-starter/'));
+  assert.equal(spec.includes('Google Sans Flex Variable'), false, 'spec should match actual injected @font-face family name');
+
+  const manifest = JSON.parse(readNoBom('examples/panel-starter/native-panel.json'));
+  assert.equal(manifest.schemaVersion, 1);
+  assert.equal(manifest.panel.styleSpec, 'tcb-style-s1');
+  assert.ok(SUPPORTED_PANEL_MOODS.includes(manifest.panel.mood));
+
+  const starterHtml = readNoBom('examples/panel-starter/app.html');
+  assert.doesNotMatch(starterHtml, /fonts\.googleapis\.com|fonts\.gstatic\.com/i);
+  assert.doesNotMatch(starterHtml, /transition\s*:\s*all\b/i);
+  assert.doesNotMatch(starterHtml, /scale\(\s*0\s*\)/i);
+  assert.doesNotMatch(starterHtml, /ease-in\b/i);
+  for (const cls of ['dsnp-topbar', 'dsnp-tabs', 'dsnp-tab', 'dsnp-card', 'dsnp-btn', 'dsnp-btn-primary', 'dsnp-input', 'dsnp-badge']) {
+    assert.match(starterHtml, new RegExp('\\b' + cls + '\\b'), 'missing semantic class: ' + cls);
+  }
+  const injected = injectHostIntoHtml(starterHtml, { panelId: manifest.id, mood: manifest.panel.mood });
+  assert.ok(injected.includes('data-style-spec="tcb-style-s1"'));
+  assert.ok(injected.includes('data:font/woff2;base64,'));
+});

@@ -20,6 +20,8 @@ plugin.json                       插件清单
 package.json                      包定义（npm test）
 sidecars/native-panels/           常驻侧车入口与配置
 lib/                              注册表、进程池、回环 HTTP、CDP 注入与协议桥
+docs/PANEL_STYLE_SPEC.md          TCB_Style_S1 面板视觉、变量与侧栏隔离规范
+examples/panel-starter/           零依赖参考面板模板（native-panel.json + app.html）
 skills/dsh2agy-migrate/SKILL.md   DSH → AGY 四阶段迁移 Skill
 assets/                           插件与后备面板图标
 tests/                            单元、集成与 Chromium E2E 测试
@@ -73,6 +75,10 @@ tests/                            单元、集成与 Chromium E2E 测试
   }
 }
 ```
+
+## 第三方开发者样式对接
+
+无需独立安装样式包。直接复制 `examples/panel-starter/` 下的 `native-panel.json` 与 `app.html` 到你的插件目录，并对照 [docs/PANEL_STYLE_SPEC.md](docs/PANEL_STYLE_SPEC.md) 配置 `mood`、使用 `.dsnp-*` 语义类与 CSS 变量即可获得统一的离线字体、深浅主题与三层玻璃材质。
 
 ## 测试与部署
 

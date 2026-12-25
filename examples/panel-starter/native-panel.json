@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "starter",
+  "title": "示例面板",
+  "order": 90,
+  "icon": "assets/logo.svg",
+  "capabilities": ["mcp-app", "shared-bridge"],
+  "integration": {
+    "dshPlugin": "dsh-starter",
+    "mode": "hybrid",
+    "minNode": ">=20",
+    "dataDir": "~/.gemini/antigravity/plugin_data/dsh2agy-starter",
+    "reservedHooks": ["onThemeChange"]
+  },
+  "mcp": {
+    "command": "node",
+    "args": ["dist/mcp-server.mjs"],
+    "env": {}
+  },
+  "panel": {
+    "resourceUri": "ui://starter/app.html",
+    "resourceUriFallback": null,
+    "initTool": "starter_open_ui",
+    "initArgs": {},
+    "mood": "blue",
+    "styleSpec": "tcb-style-s1"
+  }
+}
