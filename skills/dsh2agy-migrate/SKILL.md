@@ -5,13 +5,13 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
 
 # DSH → Antigravity 插件迁移规范（dsh2agy-migrate）
 
-本技能定义从 DSH（`~/.dsh\profiles\desktop`）向 Antigravity（`~/.gemini/config/plugins/`）迁移插件的标准闭环流程，并与 `dsh2agy-native-panels`（v1.0.0）的清单发现、共享桥与热重载接口直接对接。
+本技能定义从 DSH（`~/.dsh/profiles/desktop`）向 Antigravity（`~/.gemini/config/plugins/`）迁移插件的标准闭环流程，并与 `dsh2agy-native-panels`（v1.0.0）的清单发现、共享桥与热重载接口直接对接。
 
 ## 四阶段标准流程
 
 ### 阶段一：查重与先例评估（类似 `lyco`）
 在编写任何适配代码之前，先完成复用与先例审计：
-1. **本地已安装检查**：检查 `~/.gemini/config/plugins/` 与 `<工作区>/` 中是否已有同类插件、同名 `dsh2agy-*` 或已覆盖相同能力的 MCP Server。
+1. **本地已安装检查**：检查 `~/.gemini/config/plugins/` 与 `<工作区>` 中是否已有同类插件、同名 `dsh2agy-*` 或已覆盖相同能力的 MCP Server。
 2. **社区与上游检索**：用 `gh search repos` 或检索确认是否已有维护活跃的 AGY/MCP 移植版（例如参考 `modelcontextprotocol/ext-apps` 或同类 MIT 开源实现）。
 3. **判定阈值**：
    - 现有方案契合度 **≥80%**：优先直接复用或提交增量配置，不重复造轮子。
@@ -34,7 +34,7 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
 
 ### 阶段三：最小适配层迁移
 坚持最小改动原则，保留上游业务源码不动，仅在外层建立薄适配层：
-1. **备份与目录搭建**：升级现有插件前先备份至 `<备份目录>/<plugin>-<version>\`；在目标目录准备 `plugin.json`、`mcp_config.json`、`assets/` 与 `dist/mcp-server.mjs`（或 `src/mcp-server.mjs`）。
+1. **备份与目录搭建**：升级现有插件前先备份至 `<备份目录>/<plugin>-<version>/`；在目标目录准备 `plugin.json`、`mcp_config.json`、`assets/` 与 `dist/mcp-server.mjs`（或 `src/mcp-server.mjs`）。
 2. **DSH 专有导入屏蔽**：遇到 DSH 专有包（如 `@deepseek-ai/dsh-llm`）时，在适配层 `lib/runtime.mjs` 中注入零依赖 ESM resolve stub hook（参考 `dsh2agy-prime-memory` 的 `ensureDshLlmStub`），确保模块图可在纯 Node 环境完整加载。
 3. **语法与导出冒烟**：
    - 运行 `node --check <entry>` 检查入口语法。

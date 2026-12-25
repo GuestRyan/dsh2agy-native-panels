@@ -38,7 +38,7 @@ test('固定三面板定义、顺序、环境变量与资源 URI', () => {
   assert.deepEqual(registry.PANEL_IDS, ['pilot', 'memory', 'whale']);
   const pilot = registry.getRawDefinition('pilot');
   assert.equal(pilot.title, 'Agy-DSH通信');
-  assert.equal(pilot.iconPath, '~/.gemini\\config\\plugins\\agy-dsh-pilot\\assets\\logo.svg');
+  assert.equal(pilot.iconPath, '~/.gemini/config/plugins/agy-dsh-pilot/assets/logo.svg');
   assert.equal(pilot.command, 'node');
   assert.deepEqual(pilot.args, ['~/.gemini/config/plugins/agy-dsh-pilot/src/mcp-server.mjs']);
   assert.equal(pilot.resourceUri, 'ui://agy-dsh-pilot/app.html');
@@ -46,17 +46,17 @@ test('固定三面板定义、顺序、环境变量与资源 URI', () => {
   assert.deepEqual(pilot.initArgs, {});
   const memory = registry.getRawDefinition('memory');
   assert.equal(memory.title, '记忆库');
-  assert.equal(memory.iconPath, '~/.gemini\\config\\plugins\\dsh2agy-prime-memory\\assets\\logo.svg');
+  assert.equal(memory.iconPath, '~/.gemini/config/plugins/dsh2agy-prime-memory/assets/logo.svg');
   assert.equal(memory.command, 'node');
-  assert.deepEqual(memory.args, ['~/.gemini\\config\\plugins\\dsh2agy-prime-memory\\dist\\mcp-server.mjs']);
+  assert.deepEqual(memory.args, ['~/.gemini/config/plugins/dsh2agy-prime-memory/dist/mcp-server.mjs']);
   assert.deepEqual(memory.env, { PRIME_MEMORY_WAIT_VECTOR_MS: '0' });
   assert.equal(memory.resourceUri, 'ui://prime-memory/app.html');
   assert.equal(memory.initTool, 'memory_open_explorer');
   const whale = registry.getRawDefinition('whale');
   assert.equal(whale.title, '小江挂件');
-  assert.equal(whale.iconPath, '~/.gemini\\config\\plugins\\dsh2agy-whale-widget\\assets\\icon.png');
+  assert.equal(whale.iconPath, '~/.gemini/config/plugins/dsh2agy-whale-widget/assets/icon.png');
   assert.equal(whale.command, 'node');
-  assert.deepEqual(whale.args, ['~/.gemini\\config\\plugins\\dsh2agy-whale-widget\\dist\\mcp-server.mjs']);
+  assert.deepEqual(whale.args, ['~/.gemini/config/plugins/dsh2agy-whale-widget/dist/mcp-server.mjs']);
   assert.deepEqual(whale.env, { WHALE_NO_OVERLAY: '1' });
   // 上游 mcp-server 只认 ui://whale/app.html；请求中的 ui://dsh-whale-widget/app.html 作为兼容别名。
   assert.equal(whale.resourceUri, 'ui://whale/app.html');
@@ -83,7 +83,7 @@ test('node 命令解析、数据目录与图标首次缓存和复用', (t) => {
     assert.ok(fs.existsSync(path.join(registry.iconCacheDir(dataDir), panel.id + '.txt')));
   }
   assert.equal(panels[0].iconSource, 'source');
-  assert.equal(panels[0].command, 'node');
+  assert.equal(panels[0].command, 'Z:\\custom\\node.exe');
   assert.equal(panels[1].command, 'Z:\\custom\\node.exe');
   assert.equal(panels[2].command, 'Z:\\custom\\node.exe');
   // 篡改缓存为合法标记样式后再次读取，应来自缓存而不是源文件。

@@ -117,7 +117,7 @@ test('真实拉起三个本地 MCP：预热、缓存、刷新、重连与清理'
     assert.equal(memorySpawn.options.env.PRIME_MEMORY_WAIT_VECTOR_MS, '0');
     assert.equal(memorySpawn.options.env.PRIME_MEMORY_DATA_DIR, memoryData);
     const pilotSpawn = spawnRecords.find((record) => record.args[0].includes('agy-dsh-pilot'));
-    assert.equal(pilotSpawn.command, 'node');
+    assert.equal(pilotSpawn.command, process.execPath);
     assert.equal(hits.length, 0, 'whale 无悬浮模式不应访问 CDP 端点: ' + hits.join(', '));
     assert.equal(readyEvents.find((e) => e.panelId === 'whale').htmlBytes > 600000, true);
   });
