@@ -29,7 +29,10 @@ test('renderHostSettingsHtml 内嵌离线 Google Sans Flex 且符合 TCB_Style_S
   assert.ok(html.includes('hs-right-col'));
   assert.ok(html.includes('hs-plugin-frame'));
   assert.ok(html.includes('ui/initialize'));
-  assert.ok(html.includes('dsnpSplitEnter'));
+  assert.ok(html.includes('hsPluginSwap'));
+  assert.ok(html.includes('animateLeftFlip'));
+  assert.ok(html.includes('closeClearTimer'));
+  assert.ok(!html.includes('.hs-right-col{display:none'), '右栏须常驻 DOM 以支持平滑进退场动画');
   assert.ok(html.includes('hs-aurora'));
   assert.ok(html.includes('hsOrbDrift0'));
   assert.ok(html.includes('renderPluginAurora'));

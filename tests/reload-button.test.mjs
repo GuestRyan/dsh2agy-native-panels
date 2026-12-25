@@ -198,6 +198,10 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true, panels 
       const i = arr.indexOf(fn);
       if (i >= 0) arr.splice(i, 1);
     },
+    dispatch(type, extra = {}) {
+      const ev = { type, target: extra.target || doc.body, preventDefault() {}, stopPropagation() {}, ...extra };
+      for (const fn of (doc.listeners.get(type) || []).slice()) fn(ev);
+    },
   };
   doc.documentElement.appendChild(doc.head);
   doc.documentElement.appendChild(doc.body);
@@ -346,6 +350,62 @@ test('标题栏按钮插入在 Powertools 包装节点之前，右键仅保留 3
   assert.equal(h.doc.getElementById(RELOAD_BTN_ID), null);
   assert.equal(h.doc.getElementById(RELOAD_MENU_ID), null);
   assert.equal(h.doc.getElementById(NAV_CONTAINER_ID), null);
+});
+
+test('点击小江挂件、挂件菜单、忽略标记节点或重载菜单时不误关当前打开的面板', () => {
+  const h = makeDomHarness({ showReloadButton: true, hasPowertools: true });
+  h.api.open(HOST_SETTINGS_PANEL_ID);
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
+  assert.equal(h.api.health().visible, true);
+
+  // .dshwv-root 内点击
+  const whaleRoot = h.makeNode('div', { class: 'dshwv-root' });
+  const whaleImg = h.makeNode('img', { class: 'dshwv-img' });
+  whaleRoot.appendChild(whaleImg);
+  h.doc.body.appendChild(whaleRoot);
+  h.doc.dispatch('pointerdown', { target: whaleImg });
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
+
+  // .dshwv-menu 内点击
+  const whaleMenu = h.makeNode('div', { class: 'dshwv-menu' });
+  const whaleMenuItem = h.makeNode('button');
+  whaleMenu.appendChild(whaleMenuItem);
+  h.doc.body.appendChild(whaleMenu);
+  h.doc.dispatch('pointerdown', { target: whaleMenuItem });
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
+
+  // window.__dshWhaleBodyNodes 内点击（即使无 dshwv-* 类）
+  const extraWhale = h.makeNode('div');
+  const extraChild = h.makeNode('span');
+  extraWhale.appendChild(extraChild);
+  h.doc.body.appendChild(extraWhale);
+  h.win.__dshWhaleBodyNodes = [extraWhale];
+  h.doc.dispatch('pointerdown', { target: extraChild });
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
+
+  // data-dsnp-ignore-outside="true" 节点点击
+  const ignoredWrap = h.makeNode('div', { 'data-dsnp-ignore-outside': 'true' });
+  const ignoredBtn = h.makeNode('button');
+  ignoredWrap.appendChild(ignoredBtn);
+  h.doc.body.appendChild(ignoredWrap);
+  h.doc.dispatch('pointerdown', { target: ignoredBtn });
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
+
+  // #dsh-native-reload-menu 内点击
+  const reloadBtn = h.doc.getElementById(RELOAD_BTN_ID);
+  reloadBtn.dispatch('contextmenu');
+  const reloadMenu = h.doc.getElementById(RELOAD_MENU_ID);
+  assert.ok(reloadMenu);
+  h.doc.dispatch('pointerdown', { target: reloadMenu.children[0] });
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
+
+  // 普通宿主外部节点点击应正常关闭当前面板
+  const outsideNode = h.makeNode('div', { class: 'host-area' });
+  h.doc.body.appendChild(outsideNode);
+  h.doc.dispatch('pointerdown', { target: outsideNode });
+  assert.equal(h.api.health().active, null);
+  assert.equal(h.api.health().visible, false);
+  assert.equal(h.api.health().lastHideReason, 'outside-pointer');
 });
 
 test('showReloadButton=false 且 panels=[] 时仍注入左侧栏「面板设置」并可打开 /host/settings', () => {
