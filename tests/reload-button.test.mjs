@@ -399,9 +399,12 @@ test('点击小江挂件、挂件菜单、忽略标记节点或重载菜单时�
   h.doc.dispatch('pointerdown', { target: reloadMenu.children[0] });
   assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
 
-  // 普通宿主外部节点点击应正常关闭当前面板
+  // 右键菜单打开时首次点击外部只关闭菜单并保留当前面板，第二次点击外部才关闭面板
   const outsideNode = h.makeNode('div', { class: 'host-area' });
   h.doc.body.appendChild(outsideNode);
+  h.doc.dispatch('pointerdown', { target: outsideNode });
+  assert.equal(h.doc.getElementById(RELOAD_MENU_ID), null);
+  assert.equal(h.api.health().active, HOST_SETTINGS_PANEL_ID);
   h.doc.dispatch('pointerdown', { target: outsideNode });
   assert.equal(h.api.health().active, null);
   assert.equal(h.api.health().visible, false);
@@ -515,6 +518,18 @@ test('原生设置窗口注入独立目录「原生面板 -> 面板设置」，�
   assert.equal(afterClose.nativeSettingsAttached, false);
   assert.equal(afterClose.nativeSettingsActive, false);
   assert.equal(h.doc.getElementById(SETTINGS_PANE_ID), null);
+
+  // 回归断言：含空格选择器加引号、updatePanels/populateNavContainer 清理 hoverTimers、菜单外部点击不误关面板
+  const script = buildRendererBootstrapScript({
+    httpOrigin: 'http://127.0.0.1:43210',
+    pageToken: '0123456789abcdef',
+    panels: [],
+  });
+  assert.ok(script.includes('node.querySelector("[data-testid=\\"settings-nav-item-Provide Feedback\\"]")'));
+  assert.equal(script.includes('[data-testid=settings-nav-item-Provide Feedback]'), false);
+  assert.ok(script.includes('function populateNavContainer(host) {\n    hoverTimers.forEach(function(t){ clearTimeout(t); });\n    hoverTimers.clear();'));
+  assert.ok(script.includes('buttons.has(item.id) && !entries.has(item.id)'));
+  assert.ok(script.includes('if (reloadMenu) { closeReloadMenu(); return; }'));
 });
 
 test('discoverSidecarLeaderPids 过滤自身/死亡/过期 PID 并去重', () => {
