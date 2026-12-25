@@ -103,6 +103,7 @@ const result = await host.callBridge('tools/call', {
   - `--ease-out`: `cubic-bezier(0.23, 1, 0.32, 1)`（常规交互与按钮反馈）
   - `--ease-fluid`: `cubic-bezier(0.22, 1, 0.36, 1)`（背景氛围与平滑过渡）
   - `--ease-drawer`: `cubic-bezier(0.32, 0.72, 0, 1)`（抽屉与侧栏展开）
+  - `--ease-spring`: `cubic-bezier(0.34, 1.56, 0.64, 1)`（开关与胶囊弹性回弹）
 
 ### 4.4 官方 MCP Apps 标准变量与兼容变量
 
@@ -166,12 +167,19 @@ const result = await host.callBridge('tools/call', {
 
 滚动条已由宿主统一设置为 6px 无箭头圆角细滚动条与透明轨道。
 
-## 8. 动效硬约束与上限
+## 8. 动效硬约束与内置 TCB 特效
 
-- 仅使用 GPU 友好属性：`transform`、`opacity`、`background-color`、`border-color`、`box-shadow`。
-- 常规交互曲线统一使用 `--ease-out`（`cubic-bezier(0.23, 1, 0.32, 1)`）。
-- 严禁使用 `transition: all`、`scale(0)` 入场或 `ease-in` 曲线。
-- 必须响应 `@media (prefers-reduced-motion: reduce)`，在减弱动效模式下关闭过渡与位移。
+- **内置动效（宿主自动注入）**：
+  - **动态极光慢速漂移**：固定 `body::before` 极光渐变执行 `dsnpAuroraDrift`（24s 循环 `transform` 缓动，零模糊开销）。
+  - **卡片浮现与悬停浮起高光**：`.dsnp-card` 启用 `dsnpCardEnter`（`translateY(10px) + opacity: 0 → 1`）入场；鼠标细指针悬停时轻浮 `translateY(-2px)` 并点亮 `--mood-accent` 边缘高光（禁止对滚动卡片叠加 `backdrop-filter`）。
+  - **按钮悬停上浮提亮与回弹按压**：`.dsnp-btn` 等通用按钮悬停上浮 `2px` 并微幅提亮，按下 `scale(0.97)`，主按钮悬停呈现 `--mood-glow` 投影。
+  - **动态色温流转、分屏滑入与开关弹性**：切换面板或选中插件时更新 `data-mood` 平滑切换主题色；分屏右栏以 `translateX(14px) + opacity` 滑入，开关圆点使用 `--ease-spring` 回弹。
+- **硬约束**：
+  - 仅使用 GPU 友好属性：`transform`、`opacity`、`background-color`、`border-color`、`box-shadow`、`filter`。
+  - 禁止添加全屏光标大光晕或随鼠标移动的模糊光斑。
+  - 常规交互曲线统一使用 `--ease-out`（`cubic-bezier(0.23, 1, 0.32, 1)`）。
+  - 严禁使用 `transition: all`、`scale(0)` 入场或 `ease-in` 曲线。
+  - 必须响应 `@media (prefers-reduced-motion: reduce)`，在减弱动效模式下关闭动画、过渡与位移。
 
 ## 9. 第三方开发者快速起步与自检清单
 

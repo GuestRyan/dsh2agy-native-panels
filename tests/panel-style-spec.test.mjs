@@ -63,6 +63,9 @@ test('TCB_Style_S1 双主题变量与样式表遵守零禁令规则', () => {
   assert.ok(css.includes('--glass-card:'));
   assert.ok(css.includes('--pt-bg:#0b0f17'));
   assert.ok(css.includes('--mood-accent:#57B87A'));
+  assert.ok(css.includes('--ease-spring:'));
+  assert.ok(css.includes('@keyframes dsnpAuroraDrift'));
+  assert.ok(css.includes('@keyframes dsnpCardEnter'));
   assert.ok(css.includes('data:font/woff2;base64,'));
   assert.ok(css.includes('html[data-theme="light"]'));
   assert.ok(css.includes('prefers-reduced-motion: reduce'));

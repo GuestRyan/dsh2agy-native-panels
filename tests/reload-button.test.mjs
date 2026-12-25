@@ -281,6 +281,7 @@ test('CSS 满足 TCB_Style_S1 零禁令且包含 -webkit-app-region:no-drag 与�
   assert.ok(css.includes('-webkit-app-region:no-drag'));
   assert.ok(css.includes('.dsnp-reload-menu'));
   assert.ok(css.includes('.dsnp-settings-section'));
+  assert.ok(css.includes('margin-bottom:16px'), '原生设置分组底部须保留留白以与提供反馈区分');
   assert.ok(css.includes('.dsnp-settings-pane'));
   assert.ok(css.includes('z-index:15'));
   assert.ok(!css.includes('.dsnp-reload-sep'), '移除隐藏项后不应保留多余分隔线样式');

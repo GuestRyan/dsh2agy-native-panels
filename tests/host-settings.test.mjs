@@ -24,6 +24,15 @@ test('renderHostSettingsHtml 内嵌离线 Google Sans Flex 且符合 TCB_Style_S
   assert.ok(html.includes('btn-reload-app'));
   assert.ok(html.includes('btn-rescan'));
   assert.ok(html.includes('panel-list'));
+  assert.ok(html.includes('插件管理'));
+  assert.ok(html.includes('data-panel-settings'));
+  assert.ok(html.includes('hs-right-col'));
+  assert.ok(html.includes('hs-plugin-frame'));
+  assert.ok(html.includes('ui/initialize'));
+  assert.ok(html.includes('dsnpSplitEnter'));
+  assert.ok(html.includes('dsnpAuroraDrift'));
+  assert.ok(html.includes('dsnpCardEnter'));
+  assert.ok(html.includes('--ease-spring'));
   assert.ok(html.includes('prefers-reduced-motion:reduce'));
   assert.ok(html.includes('html[data-embed="settings"] .hs-topbar{padding-right:56px;}'));
 
@@ -36,6 +45,39 @@ test('renderHostSettingsHtml 内嵌离线 Google Sans Flex 且符合 TCB_Style_S
   assert.doesNotMatch(css, /ease-in\b/i);
   assert.match(css, /\.hs-card\{[^}]*\}/);
   assert.match(css, /\.dsnp-card,[^{]*\{[^}]*backdrop-filter:none!important/);
+});
+
+test('GET /api/panels/:id/snapshot 鉴权、状态校验与快照返回', async (t) => {
+  const fakePool = {
+    panels: [
+      { id: 'pilot', title: 'Agy-DSH通信', enabled: true, mood: 'indigo', manifestSource: 'builtin' },
+      { id: 'off', title: '已停用面板', enabled: false, mood: 'slate', manifestSource: 'manifest' },
+    ],
+    statusAll: () => [],
+    status: () => ({ phase: 'ready' }),
+    openPanelData: (id) => (id === 'pilot' ? { initSnapshot: { structuredContent: { ok: true } }, snapshotAt: 12345 } : null),
+    prewarm: async () => null,
+  };
+  const host = new LocalPanelHttpHost({ pool: fakePool, panelWaitMs: 0 });
+  t.after(async () => { await host.stop(); });
+  await host.start();
+
+  assert.ok(HOST_INTERFACES.endpoints.some((e) => e.method === 'GET' && e.path === '/api/panels/:id/snapshot'));
+  assert.equal((await fetch(host.origin + '/api/panels/pilot/snapshot')).status, 401);
+
+  const auth = '?token=' + encodeURIComponent(host.token);
+  assert.equal((await fetch(host.origin + '/api/panels/pilot/snapshot' + auth, { method: 'POST' })).status, 405);
+  assert.equal((await fetch(host.origin + '/api/panels/unknown/snapshot' + auth)).status, 404);
+  assert.equal((await fetch(host.origin + '/api/panels/off/snapshot' + auth)).status, 409);
+
+  const res = await fetch(host.origin + '/api/panels/pilot/snapshot' + auth);
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.ok, true);
+  assert.equal(json.panelId, 'pilot');
+  assert.equal(json.mood, 'indigo');
+  assert.equal(json.snapshotAt, 12345);
+  assert.deepEqual(json.snapshot, { structuredContent: { ok: true } });
 });
 
 test('GET /host/settings 鉴权、方法校验、无明文 token 且 /api/panels 包含 mood', async (t) => {
