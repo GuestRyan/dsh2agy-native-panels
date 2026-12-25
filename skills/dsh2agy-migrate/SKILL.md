@@ -80,7 +80,7 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
 2. **启用与热重载**：
    - 确认 `~/.gemini/config/config.json` 中对应插件未禁用。
    - 确认宿主数据目录 `~/.gemini/antigravity/plugin_data/dsh2agy-native-panels/config.json` 中 `enabled[id]` 未设为 `false`。
-   - 调用宿主接口 `POST /api/registry/rescan?token=<token>` 立即重扫（或等待 10 秒自动扫描 / 重启侧车）。
+   - 调用宿主接口 `POST /api/registry/rescan?token=<token>` 立即重扫（或等待 10 秒自动扫描 / 重启后台服务）。
 3. **验收清单**：
    - `GET /healthz?token=<token>` 返回 `ok: true` 且版本匹配。
    - `GET /api/panels?token=<token>` 列表中包含新面板且无敏感字段泄露（无 `command`、`args`、`env`、`token`）。

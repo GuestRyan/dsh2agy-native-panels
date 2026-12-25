@@ -17,7 +17,7 @@ function defaultLog(message) {
 }
 
 // 启动 sidecar：本地回环 HTTP + MCP stdio 进程池 + CDP 面板宿主；返回可整体停止的运行时句柄。
-// 启动不等待三个 MCP 子进程全部预热完成，避免阻塞 Antigravity 的侧车就绪判定。
+// 启动不等待三个 MCP 子进程全部预热完成，避免阻塞 Antigravity 的后台服务就绪判定。
 export async function startNativePanelsHost(options = {}) {
   const env = options.env || process.env;
   const log = options.log || defaultLog;

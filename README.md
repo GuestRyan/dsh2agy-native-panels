@@ -8,7 +8,7 @@ Antigravity 原生面板宿主：把本机 MCP App（如 Agy-DSH通信、记忆�
 
 - **声明式面板发现**：扫描 `~/.gemini/config/plugins/*/native-panel.json` 动态加载面板，未提供清单时保留三款内建兼容定义（`pilot`、`memory`、`whale`）。
 - **统一视觉规范（`TCB_Style_S1`）与离线字体**：内置 `assets/fonts/` Google Sans Flex 可变字体并通过 `lib/panel-style-spec.mjs` 注入 Base64 `@font-face`、深空/瓷白双主题、三层液态玻璃与 6 色 Mood 色盘（详见 [docs/PANEL_STYLE_SPEC.md](docs/PANEL_STYLE_SPEC.md)）。
-- **右上角热重载按钮（可开关，`titlebarReload`）**：默认在 Antigravity 标题栏 Powertools 图标左侧注入 28×28 热重载按钮。左键不断对话热重载全部 `dsh2agy-*` 侧车与面板；右键菜单仅提供「热重载插件侧车与面板 / 刷新当前界面 / 重启 Antigravity（二次点击确认）」，不包含隐藏按钮选项。按钮显隐与其他宿主开关统一在「面板设置」中管理（也可通过 `GET/PUT /api/config` 读写 `titlebarReload`）。
+- **右上角热重载按钮（可开关，`titlebarReload`）**：默认在 Antigravity 标题栏 Powertools 图标左侧注入 28×28 热重载按钮。左键不断对话热重载全部 `dsh2agy-*` 后台服务与面板；右键菜单仅提供「重载插件服务 / 刷新当前界面 / 重启 Antigravity（二次点击确认）」，不包含隐藏按钮选项。按钮显隐与其他宿主开关统一在「面板设置」中管理（也可通过 `GET/PUT /api/config` 读写 `titlebarReload`）。
 - **内建宿主设置双入口（`GET /host/settings`）**：内置遵循 `TCB_Style_S1` 与离线 Google Sans Flex 的宿主设置页，同时在左侧栏原生面板组底部与 Antigravity 原生设置窗口目录（「原生面板 → 面板设置」）中注入独立入口，集中提供 `titlebarReload` 开关、三种重载动作、已托管面板启停开关与插件目录重扫。切换开关时原地热更新，不关闭当前打开的设置页。
 - **侧栏隔离约束**：各 `dsh2agy-*` 插件在未安装 `dsh2agy-native-panels` 时不暴露独立侧边栏设置入口，统一由本宿主接管。
 - **双模传输**：优先连接上游插件的共享 HTTP 桥（`native-bridge.json`），中断或未就绪时自动回退私有 stdio 子进程，恢复后自动切回。
@@ -20,7 +20,7 @@ Antigravity 原生面板宿主：把本机 MCP App（如 Agy-DSH通信、记忆�
 ```text
 plugin.json                       插件清单
 package.json                      包定义（npm test）
-sidecars/native-panels/           常驻侧车入口与配置
+sidecars/native-panels/           常驻后台服务入口与配置
 lib/                              注册表、进程池、回环 HTTP、CDP 注入与协议桥
 docs/PANEL_STYLE_SPEC.md          TCB_Style_S1 面板视觉、变量与侧栏隔离规范
 examples/panel-starter/           零依赖参考面板模板（native-panel.json + app.html）

@@ -7,7 +7,7 @@
 - **仅由宿主托管入口**：未安装 `dsh2agy-native-panels` 时，插件不得在 Antigravity 左侧栏或右侧辅助栏暴露独立设置入口。
 - **禁止独立声明**：
   - 禁止在工具 `_meta` 中声明 `com.google.antigravity/ui.entrypoints`（无论 `global` 或 `aux_pane`）。
-  - 禁止在常驻 `sidecar.json` 中设置 `"has_web_ui": true` 或保留 `ui_config`；常驻侧车仅负责后台守护职责（如悬浮挂件、本机回环网关）。
+  - 禁止在常驻 `sidecar.json` 中设置 `"has_web_ui": true` 或保留 `ui_config`；常驻后台服务仅负责后台守护职责（如悬浮挂件、本机回环网关）。
 - **标准接入方式**：插件根目录提供 `native-panel.json` 声明面板元信息，并在 MCP 服务中提供 `ui://<id>/app.html` 资源供宿主读取与渲染。
 
 ## 2. 宿主注入机制与运行时协议
