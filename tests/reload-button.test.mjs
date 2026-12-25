@@ -22,6 +22,8 @@ import {
   discoverSidecarLeaderPids,
   resolveAntigravityExecutable,
   createReloadController,
+  scrubElectronEnv,
+  buildRestartHelperScript,
 } from '../lib/reload-controller.mjs';
 import { defaultConfig, normalizeConfig, readConfig, writeConfig } from '../lib/panel-registry.mjs';
 import { LocalPanelHttpHost } from '../lib/local-http-host.mjs';
@@ -514,14 +516,37 @@ test('createReloadController 覆盖 plugins/page/app/非法模式与节流', asy
     execPath: 'C:\\Fake\\Antigravity.exe',
     existsSync: (p) => p === 'C:\\Fake\\Antigravity.exe',
     resolveNode: () => 'node',
+    platform: 'win32',
+    env: {
+      PATH: 'C:\\Windows\\System32',
+      USERPROFILE: 'C:\\Users\\demo',
+      ELECTRON_RUN_AS_NODE: '1',
+      NODE_OPTIONS: '--inspect',
+      ANTIGRAVITY_SIDECAR_FOO: 'bar',
+      AGY_RELAUNCH_DETACH_SELF: '1',
+    },
     spawnImpl: (cmd, args, opts) => {
-      events.push({ type: 'spawn', cmd, opts, script: args[1] });
+      events.push({ type: 'spawn', cmd, args, opts });
       return { unref: () => events.push({ type: 'unref' }) };
     },
   });
 
   try {
     assert.equal((await ctrl.execute('bogus')).error, 'invalid_mode');
+
+    const clean = scrubElectronEnv({
+      PATH: 'C:\\Windows',
+      USERPROFILE: 'C:\\Users\\demo',
+      ELECTRON_RUN_AS_NODE: '1',
+      node_options: '--max-old-space-size=1024',
+      ANTIGRAVITY_SIDECAR_TOKEN: 'secret',
+      ANTIGRAVITY_LS_ADDRESS: '127.0.0.1:1',
+      AGY_UPDATE_STAGE: '1',
+      AGY_ONBOARDING_SKIP: '1',
+      AGY_RELAUNCH_FROM_CMD: '1',
+      AGY_POWERTOOLS_VERSION: '1.0',
+    });
+    assert.deepEqual(clean, { PATH: 'C:\\Windows', USERPROFILE: 'C:\\Users\\demo' });
 
     const pRes = await ctrl.execute('plugins');
     assert.equal(pRes.ok, true);
@@ -546,11 +571,59 @@ test('createReloadController 覆盖 plugins/page/app/非法模式与节流', asy
     clock += 4000;
     const appRes = await ctrl.execute('app');
     assert.equal(appRes.ok, true);
+    assert.equal(appRes.launchMethod, 'spawn-detached');
     const sp = events.find((e) => e.type === 'spawn');
     assert.ok(sp);
     assert.equal(sp.opts.detached, true);
     assert.equal(sp.opts.windowsHide, true);
+    assert.equal(sp.args[0], path.join(dataDir, 'restart-helper.cjs'));
+    assert.equal(sp.opts.env.ELECTRON_RUN_AS_NODE, undefined);
+    assert.equal(sp.opts.env.NODE_OPTIONS, undefined);
+    assert.equal(sp.opts.env.ANTIGRAVITY_SIDECAR_FOO, undefined);
+    assert.equal(sp.opts.env.PATH, 'C:\\Windows\\System32');
+    const helperContent = fs.readFileSync(sp.args[0], 'utf8');
+    assert.ok(helperContent.includes('ELECTRON_RUN_AS_NODE'));
+    assert.ok(helperContent.includes('--remote-debugging-port=0'));
+    assert.ok(helperContent.includes('launch-windows.mjs'));
+    assert.ok(helperContent.includes('last-restart.json'));
+    assert.doesNotThrow(() => new Function(helperContent));
     assert.ok(events.some((e) => e.type === 'unref'));
+
+    // 验证 Windows WMI 路径成功与失败回退 spawn
+    const wmiCalls = [];
+    const ctrlWmiOk = createReloadController({
+      dataDir,
+      platform: 'win32',
+      execPath: 'C:\\Fake\\Antigravity.exe',
+      existsSync: (p) => p === 'C:\\Fake\\Antigravity.exe',
+      resolveNode: () => 'C:\\Program Files\\nodejs\\node.exe',
+      wmiLaunch: (cmd) => { wmiCalls.push(cmd); return { ok: true, pid: 43210 }; },
+      spawnImpl: () => { throw new Error('WMI 成功时不应回退 spawn'); },
+    });
+    const wmiRes = await ctrlWmiOk.execute('app');
+    assert.equal(wmiRes.ok, true);
+    assert.equal(wmiRes.launchMethod, 'wmi-detached');
+    assert.equal(wmiRes.pid, 43210);
+    assert.ok(wmiCalls[0].includes('restart-helper.cjs'));
+
+    const ctrlWmiFail = createReloadController({
+      dataDir,
+      platform: 'win32',
+      execPath: 'C:\\Fake\\Antigravity.exe',
+      existsSync: (p) => p === 'C:\\Fake\\Antigravity.exe',
+      resolveNode: () => 'C:\\Program Files\\nodejs\\node.exe',
+      wmiLaunch: () => ({ ok: false, error: 'denied' }),
+      spawnImpl: (cmd, args, opts) => { events.push({ type: 'wmi-fallback', cmd, args, opts }); return { unref() {} }; },
+    });
+    const fbRes = await ctrlWmiFail.execute('app');
+    assert.equal(fbRes.ok, true);
+    assert.equal(fbRes.launchMethod, 'spawn-detached');
+    assert.ok(events.some((e) => e.type === 'wmi-fallback'));
+
+    const unixHelper = buildRestartHelperScript({ executable: '/usr/bin/antigravity', platform: 'linux' });
+    assert.ok(unixHelper.includes('--remote-debugging-port=0'));
+    assert.ok(unixHelper.includes('ELECTRON_RUN_AS_NODE'));
+    assert.doesNotThrow(() => new Function(unixHelper));
 
     assert.equal(resolveAntigravityExecutable({ execPath: 'C:\\Fake\\Antigravity.exe', existsSync: (p) => p === 'C:\\Fake\\Antigravity.exe' }), 'C:\\Fake\\Antigravity.exe');
   } finally {
