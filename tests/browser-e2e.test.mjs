@@ -139,7 +139,8 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
     assert.equal(initial.visible, false);
     assert.equal(initial.iframeCount, 0, '首次点击前不创建 iframe');
     assert.deepEqual(initial.navOrder, ['[new-conversation-button]', '[automations-button]', 'div', '[native-panels]', 'span', '[plugin-nav-items]']);
-    assert.deepEqual(initial.buttons.map((b) => [b.id, b.title, b.connected]), [['pilot', 'Agy-DSH通信', true], ['memory', '记忆库', true], ['whale', '小江挂件', true]]);
+    assert.deepEqual(initial.buttons.map((b) => [b.id, b.title, b.connected]), [['pilot', 'Agy-DSH通信', true], ['memory', '记忆库', true], ['whale', '小江挂件', true], ['__host_settings__', '面板设置', true]]);
+    assert.equal(initial.sidebarSettingsAttached, true);
     for (const button of initial.buttons) {
       assert.equal(button.height, '32px'); assert.equal(button.fontSize, '14px'); assert.equal(button.gap, '8px');
       assert.equal(button.paddingLeft, '10px'); assert.equal(button.borderRadius, '8px');
@@ -154,8 +155,8 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
     })()`);
     assert.equal(dom.parent, true); assert.equal(dom.beforeManagement, true); assert.equal(dom.beforePlugins, true);
     assert.equal(dom.pluginItems, 3); assert.equal(dom.pluginHtmlUnchanged, true, '不改动 React 管理的插件导航子树');
-    assert.deepEqual(dom.labels, ['Agy-DSH通信', '记忆库', '小江挂件']); assert.equal(dom.buttonTag, 'BUTTON'); assert.equal(dom.buttonType, 'button');
-    assert.ok(dom.icons.every((icon) => icon.complete && icon.width > 0 && icon.src.startsWith('data:image/')), '三个图标均在真实浏览器解码成功');
+    assert.deepEqual(dom.labels, ['Agy-DSH通信', '记忆库', '小江挂件', '面板设置']); assert.equal(dom.buttonTag, 'BUTTON'); assert.equal(dom.buttonType, 'button');
+    assert.ok(dom.icons.every((icon) => icon.complete && icon.width > 0 && icon.src.startsWith('data:image/')), '全部侧栏图标均在真实浏览器解码成功');
     assert.deepEqual(initial.layout.rawRect, dom.mainRect);
     assert.equal(initial.layout.left, dom.mainRect.left);
     assert.equal(initial.layout.top, dom.mainRect.top + 44);
@@ -254,6 +255,85 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
     await clickAt(doc.x, doc.y);
     const hiddenAfterReinject = await pause(async () => { const h = await getHealth(); return h.active === null && h.visible === false && h.lastHideReason === 'outside-pointer' ? h : null; }, 'outside pointer hide after forceReset', 3000);
     assert.equal(hiddenAfterReinject.iframeCount, 1);
+
+    // 真实鼠标打开左侧栏「面板设置」，验证 /host/settings 加载并切换 titlebarReload 不关闭当前设置页。
+    const settingsBtnRect = (await getHealth()).buttons.find((b) => b.id === '__host_settings__').rect;
+    const settingsCenter = center(settingsBtnRect);
+    await clickAt(settingsCenter.x, settingsCenter.y);
+    const settingsOpened = await pause(async () => {
+      const h = await getHealth();
+      return h.active === '__host_settings__' && h.visible && h.activeLoaded ? h : null;
+    }, 'host settings iframe loaded', 6000);
+    assert.equal(settingsOpened.active, '__host_settings__');
+    const settingsFrameSrc = await renderer().evaluate(`(function(){
+      var f = document.querySelector('[data-dsnp-frame="__host_settings__"]');
+      return f ? f.src : '';
+    })()`);
+    assert.ok(settingsFrameSrc.startsWith(runtime.httpHost.origin + '/host/settings?token='));
+    // 跨域 iframe 受同源策略隔离；通过宿主 PUT /api/config 验证切换 titlebarReload 实时生效且不关闭当前打开的设置页。
+    const cfgUpdateRes = await fetch(runtime.httpHost.origin + '/api/config?token=' + encodeURIComponent(runtime.httpHost.token), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titlebarReload: false }),
+    });
+    assert.equal(cfgUpdateRes.status, 200);
+    const cfgUpdateJson = await cfgUpdateRes.json();
+    assert.equal(cfgUpdateJson.config.titlebarReload, false);
+    const afterToggle = await pause(async () => {
+      const h = await getHealth();
+      return h.active === '__host_settings__' && h.visible && h.reloadButtonEnabled === false ? h : null;
+    }, 'titlebarReload false propagated without closing settings', 4000);
+    assert.equal(afterToggle.reloadButtonAttached, false);
+
+    // 验证原生设置窗口出现后自动注入独立目录「原生面板 -> 面板设置」并支持与原生项切换。
+    await renderer().evaluate(`(function(){
+      var modal = document.createElement('div');
+      modal.id = 'mock-settings-modal';
+      modal.style.cssText = 'position:fixed;inset:40px;z-index:5000;display:flex;background:#0b0f17;';
+      var sb = document.createElement('div');
+      sb.setAttribute('data-testid', 'settings-sidebar');
+      var scroll = document.createElement('div');
+      scroll.className = 'flex-1 overflow-y-auto';
+      var gen = document.createElement('button');
+      gen.setAttribute('data-testid', 'settings-nav-item-General');
+      gen.textContent = 'General';
+      var spacer = document.createElement('div');
+      spacer.className = 'flex-1';
+      scroll.appendChild(gen);
+      scroll.appendChild(spacer);
+      sb.appendChild(scroll);
+      var paneWrap = document.createElement('div');
+      paneWrap.style.cssText = 'position:relative;flex:1;min-width:0;min-height:0;';
+      var scroller = document.createElement('div');
+      scroller.setAttribute('data-testid', 'settings-main-scroller');
+      paneWrap.appendChild(scroller);
+      modal.appendChild(sb);
+      modal.appendChild(paneWrap);
+      document.body.appendChild(modal);
+    })()`);
+    const nativeInjected = await pause(async () => {
+      const h = await getHealth();
+      return h.nativeSettingsAttached ? h : null;
+    }, 'native settings sidebar entry auto-injected', 3000);
+    assert.equal(nativeInjected.nativeSettingsAttached, true);
+    const nativeBtnRect = await renderer().evaluate(`(function(){
+      var r = document.getElementById('dsh-native-settings-nav-item').getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    })()`);
+    await clickAt(nativeBtnRect[0] + nativeBtnRect[2] / 2, nativeBtnRect[1] + nativeBtnRect[3] / 2);
+    await pause(async () => {
+      const h = await getHealth();
+      return h.nativeSettingsActive ? h : null;
+    }, 'native settings pane activated', 3000);
+    const genBtnRect = await renderer().evaluate(`(function(){
+      var r = document.querySelector('[data-testid="settings-nav-item-General"]').getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    })()`);
+    await clickAt(genBtnRect[0] + genBtnRect[2] / 2, genBtnRect[1] + genBtnRect[3] / 2);
+    await pause(async () => {
+      const h = await getHealth();
+      return !h.nativeSettingsActive ? h : null;
+    }, 'native settings pane deactivated on native item click', 3000);
 
     assert.ok(!logs.some((line) => line.includes(runtime.httpHost.token)), '日志不回显 session token');
     assert.equal(host.health().lastRendererError, null);

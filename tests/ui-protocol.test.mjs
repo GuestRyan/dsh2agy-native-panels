@@ -238,6 +238,8 @@ test('渲染器注入脚本与健康探针语法有效，绑定 iframe 与回环
   assert.ok(css.includes('dsnp-overlay'));
   assert.ok(css.includes('z-index:20'));
   assert.ok(css.includes('height:32px'));
-  assert.throws(() => buildRendererBootstrapScript({ ...options, panels: [] }), /panel/i);
+  const emptyScript = buildRendererBootstrapScript({ ...options, panels: [] });
+  assert.doesNotThrow(() => new Function(emptyScript));
+  assert.ok(emptyScript.includes('/host/settings?token='), '空面板列表仍须注入内建宿主设置入口');
   assert.throws(() => buildRendererBootstrapScript({ ...options, httpOrigin: 'file:///C:/tmp' }), /httpOrigin/i);
 });

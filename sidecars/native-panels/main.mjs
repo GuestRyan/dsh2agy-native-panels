@@ -54,14 +54,6 @@ export async function startNativePanelsHost(options = {}) {
     }
     const saved = writeConfig(next, { env, dataDir });
     await reloadConfig();
-    if (panelHost && panelHost.renderer && panelHost.attached && typeof saved.titlebarReload === 'boolean') {
-      try {
-        await panelHost.renderer.evaluate(
-          '(function(){ var a = window.__dshNativePanels; if (a && typeof a.setReloadButtonVisible === "function") a.setReloadButtonVisible(' + (saved.titlebarReload ? 'true' : 'false') + '); })()',
-          { awaitPromise: false },
-        );
-      } catch { /* ignore */ }
-    }
     return saved;
   };
   const httpHost = new LocalPanelHttpHost({
@@ -85,11 +77,6 @@ export async function startNativePanelsHost(options = {}) {
     log,
     getShowReloadButton: () => readConfig({ env, dataDir }).titlebarReload !== false,
     onReloadRequest: (mode) => reloadController.execute(mode),
-    onConfigToggle: async ({ key, value }) => {
-      if (key === 'titlebarReload' && typeof value === 'boolean') {
-        await updateHostConfig({ titlebarReload: value });
-      }
-    },
     ...hostOptions,
   });
   reloadController = createReloadController({
@@ -135,12 +122,16 @@ export async function startNativePanelsHost(options = {}) {
       const signature = signatureFor(panels);
       const panelsChanged = signature !== lastPanelsSignature;
       if (!configChanged && !panelsChanged) return;
+      if (!panelsChanged) {
+        await panelHost.setReloadButtonVisible(next.titlebarReload !== false);
+        return;
+      }
       lastPanelsSignature = signature;
       pool.updatePanels(panels);
       const current = registry.config();
       log('config reloaded: revision=' + registry.revision + ' panels=' + panels.map((panel) => panel.id + ':' + (panel.enabled ? 'on' : 'off')).join(',') + ' enabled=' + Object.entries(current.enabled).filter(([, on]) => on).map(([id]) => id).join(','));
       if (panelHost.role === 'leader') warm('config or manifest changed');
-      await panelHost.refreshInjection();
+      await panelHost.syncPanels();
     } catch (err) {
       log('config reload failed: ' + String(err && err.message || err));
     } finally {

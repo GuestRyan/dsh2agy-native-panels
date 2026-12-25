@@ -8,6 +8,13 @@ import {
   RELOAD_BTN_ID,
   RELOAD_MENU_ID,
   NAV_CONTAINER_ID,
+  SIDEBAR_SETTINGS_BTN_ID,
+  SETTINGS_SECTION_ID,
+  SETTINGS_NAV_ITEM_ID,
+  SETTINGS_PANE_ID,
+  HOST_SETTINGS_PANEL_ID,
+  HOST_SETTINGS_TITLE,
+  HOST_SETTINGS_SECTION_TITLE,
   rendererCss,
   buildRendererBootstrapScript,
 } from '../lib/renderer-client.mjs';
@@ -19,25 +26,29 @@ import {
 import { defaultConfig, normalizeConfig, readConfig, writeConfig } from '../lib/panel-registry.mjs';
 import { LocalPanelHttpHost } from '../lib/local-http-host.mjs';
 
-function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) {
+function makeDomHarness({ showReloadButton = true, hasPowertools = true, panels = null } = {}) {
   const reports = [];
   const byId = new Map();
 
   function makeNode(tag, attrs = {}) {
     const listeners = new Map();
+    const captureListeners = new Map();
     const attrMap = new Map(Object.entries(attrs));
-    const classes = new Set();
+    const classes = new Set(String(attrs.class || '').split(/\s+/).filter(Boolean));
     const node = {
       nodeType: 1,
       tagName: String(tag).toUpperCase(),
       id: attrs.id || '',
-      className: '',
+      className: String(attrs.class || ''),
       textContent: '',
       innerHTML: '',
+      src: '',
       style: { cssText: '', setProperty(k, v) { this[k] = v; } },
       children: [],
       parentElement: null,
       parentNode: null,
+      get firstChild() { return node.children[0] || null; },
+      get firstElementChild() { return node.children[0] || null; },
       get isConnected() {
         let cur = node;
         while (cur) {
@@ -58,18 +69,24 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) 
       },
       get nextSibling() { return node.nextElementSibling; },
       classList: {
-        add(...ns) { for (const n of ns) classes.add(n); },
-        remove(...ns) { for (const n of ns) classes.delete(n); },
+        add(...ns) { for (const n of ns) classes.add(n); node.className = [...classes].join(' '); },
+        remove(...ns) { for (const n of ns) classes.delete(n); node.className = [...classes].join(' '); },
         contains(n) { return classes.has(n); },
         toggle(n, force) {
           const next = force === undefined ? !classes.has(n) : Boolean(force);
           if (next) classes.add(n); else classes.delete(n);
+          node.className = [...classes].join(' ');
           return next;
         },
       },
       setAttribute(k, v) {
         attrMap.set(k, String(v));
         if (k === 'id') { node.id = String(v); byId.set(node.id, node); }
+        if (k === 'class') {
+          classes.clear();
+          for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c);
+          node.className = String(v);
+        }
       },
       getAttribute(k) { return attrMap.has(k) ? attrMap.get(k) : null; },
       removeAttribute(k) { attrMap.delete(k); },
@@ -78,7 +95,7 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) 
         child.parentElement = node;
         child.parentNode = node;
         node.children.push(child);
-        if (child.id) byId.set(child.id, child);
+        if (child.id) byId.set(child.id, node.children.at(-1));
         return child;
       },
       insertBefore(child, ref) {
@@ -111,12 +128,12 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) 
         while (cur) { if (cur === node) return true; cur = cur.parentElement; }
         return false;
       },
-      getBoundingClientRect() { return { left: 100, top: 10, right: 1500, bottom: 38, width: 28, height: 28 }; },
+      getBoundingClientRect() { return { left: 100, top: 10, right: 1500, bottom: 900, width: 1400, height: 890 }; },
       querySelector(sel) {
-        const mTid = /data-testid="?([^"\]]+)"?/.exec(sel);
+        const mAttr = /\[([a-z0-9-]+)="?([^"\]]+)"?\]/i.exec(sel);
         const find = (el) => {
           for (const c of el.children) {
-            if (mTid && c.getAttribute('data-testid') === mTid[1]) return c;
+            if (mAttr && c.getAttribute(mAttr[1]) === mAttr[2]) return c;
             const hit = find(c);
             if (hit) return hit;
           }
@@ -125,20 +142,29 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) 
         return find(node);
       },
       querySelectorAll() { return []; },
-      addEventListener(type, fn) {
-        if (!listeners.has(type)) listeners.set(type, []);
-        listeners.get(type).push(fn);
+      addEventListener(type, fn, capture) {
+        const map = capture ? captureListeners : listeners;
+        if (!map.has(type)) map.set(type, []);
+        map.get(type).push(fn);
       },
-      removeEventListener(type, fn) {
-        const arr = listeners.get(type);
+      removeEventListener(type, fn, capture) {
+        const map = capture ? captureListeners : listeners;
+        const arr = map.get(type);
         if (!arr) return;
         const i = arr.indexOf(fn);
         if (i >= 0) arr.splice(i, 1);
       },
       dispatch(type, extra = {}) {
         const ev = { type, target: node, clientX: 40, clientY: 80, preventDefault() {}, stopPropagation() {}, ...extra };
+        const chain = [];
+        let cur = node;
+        while (cur) { chain.unshift(cur); cur = cur.parentElement; }
+        for (const anc of chain) {
+          for (const fn of (anc._captureListeners.get(type) || []).slice()) fn(ev);
+        }
         for (const fn of (listeners.get(type) || []).slice()) fn(ev);
       },
+      _captureListeners: captureListeners,
     };
     if (attrs.id) byId.set(attrs.id, node);
     return node;
@@ -174,11 +200,19 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) 
   doc.documentElement.appendChild(doc.head);
   doc.documentElement.appendChild(doc.body);
 
-  // Build sidebar & titlebar matching live Antigravity layout
+  // Build sidebar, split main & titlebar matching live Antigravity layout
+  const split = makeNode('div', { 'data-testid': 'sidebar-split' });
+  const sidebarWrap = makeNode('div');
   const sidebarNav = makeNode('div', { 'data-testid': 'sidebar-navigation-items' });
   const mgmt = makeNode('a', { 'data-testid': 'agy-management-trigger' });
   sidebarNav.appendChild(mgmt);
-  doc.body.appendChild(sidebarNav);
+  sidebarWrap.appendChild(sidebarNav);
+  const divider = makeNode('div');
+  const mainPane = makeNode('main');
+  split.appendChild(sidebarWrap);
+  split.appendChild(divider);
+  split.appendChild(mainPane);
+  doc.body.appendChild(split);
 
   const titlebar = makeNode('div');
   if (hasPowertools) {
@@ -222,35 +256,44 @@ function makeDomHarness({ showReloadButton = true, hasPowertools = true } = {}) 
     encodeURIComponent,
   });
 
+  const panelList = panels === null
+    ? [{ id: 'pilot', title: 'Agy-DSH通信', icon: 'data:image/svg+xml;base64,PHN2Zy8+' }]
+    : panels;
+
   const script = buildRendererBootstrapScript({
     version: '1.1.0',
     httpOrigin: 'http://127.0.0.1:43210',
     pageToken: 'a'.repeat(32),
     showReloadButton,
     forceReset: true,
-    panels: [{ id: 'pilot', title: 'Agy-DSH通信', icon: 'data:image/svg+xml;base64,PHN2Zy8+' }],
+    panels: panelList,
   });
   vm.runInContext(script, ctx);
 
-  return { doc, win, titlebar, sidebarNav, reports, timers, api: win.__dshNativePanels };
+  return { doc, win, makeNode, titlebar, sidebarNav, reports, timers, api: win.__dshNativePanels };
 }
 
-test('CSS 满足 TCB_Style_S1 零禁令并包含 -webkit-app-region:no-drag', () => {
+test('CSS 满足 TCB_Style_S1 零禁令且包含 -webkit-app-region:no-drag 与设置目录样式', () => {
   const css = rendererCss();
   assert.ok(css.includes('.dsnp-reload-btn'));
   assert.ok(css.includes('-webkit-app-region:no-drag'));
   assert.ok(css.includes('.dsnp-reload-menu'));
+  assert.ok(css.includes('.dsnp-settings-section'));
+  assert.ok(css.includes('.dsnp-settings-pane'));
+  assert.ok(css.includes('z-index:15'));
+  assert.ok(!css.includes('.dsnp-reload-sep'), '移除隐藏项后不应保留多余分隔线样式');
   assert.ok(css.includes('prefers-reduced-motion:reduce'));
   assert.doesNotMatch(css, /transition\s*:\s*all\b/i);
   assert.doesNotMatch(css, /scale\(\s*0\s*\)/i);
   assert.doesNotMatch(css, /ease-in\b/i);
 });
 
-test('标题栏按钮插入在 Powertools 包装节点之前，左键/右键/二次确认/隐藏与侧栏重开均正常', () => {
+test('标题栏按钮插入在 Powertools 包装节点之前，右键仅保留 3 项重载操作，侧栏无右键隐藏菜单', () => {
   const h = makeDomHarness({ showReloadButton: true, hasPowertools: true });
   const health = h.api.health();
   assert.equal(health.reloadButtonEnabled, true);
   assert.equal(health.reloadButtonAttached, true);
+  assert.equal(health.sidebarSettingsAttached, true);
 
   // Titlebar order: [reloadBtn, ptWrap, moreBtn]
   assert.equal(h.titlebar.children.length, 3);
@@ -268,13 +311,15 @@ test('标题栏按钮插入在 Powertools 包装节点之前，左键/右键/二
   h.api.reloadStatus({ ok: true, mode: 'plugins', message: '完成' });
   assert.equal(btn.classList.contains('is-busy'), false);
 
-  // 右键打开 4 项菜单，重启 Antigravity 须二次点击才发送
+  // 右键打开 3 项菜单（无隐藏按钮项、无分隔线），重启 Antigravity 须二次点击才发送
   btn.dispatch('contextmenu');
   const menu = h.doc.getElementById(RELOAD_MENU_ID);
   assert.ok(menu);
-  assert.equal(menu.children.length, 5); // 3 items + sep + hide item
+  assert.equal(menu.children.length, 3);
+  assert.deepEqual(menu.children.map((c) => c.getAttribute('data-dsnp-reload-mode')), ['plugins', 'page', 'app']);
+  assert.ok(!menu.children.some((c) => c.textContent.includes('隐藏')));
+
   const appItem = menu.children[2];
-  assert.equal(appItem.getAttribute('data-dsnp-reload-mode'), 'app');
   const beforeAppCount = h.reports.length;
   appItem.dispatch('click');
   assert.equal(h.reports.length, beforeAppCount, '首次点击只进入确认态');
@@ -282,24 +327,16 @@ test('标题栏按钮插入在 Powertools 包装节点之前，左键/右键/二
   appItem.dispatch('click');
   assert.deepEqual(h.reports.at(-1), { type: 'reload-request', mode: 'app' });
 
-  // 右键菜单隐藏按钮
-  btn.dispatch('contextmenu');
-  const menu2 = h.doc.getElementById(RELOAD_MENU_ID);
-  const hideItem = menu2.children[4];
-  assert.equal(hideItem.getAttribute('data-dsnp-reload-action'), 'hide-reload');
-  hideItem.dispatch('click');
-  assert.equal(h.doc.getElementById(RELOAD_BTN_ID), null);
-  assert.deepEqual(h.reports.at(-1), { type: 'config-toggle', key: 'titlebarReload', value: false });
-
-  // 侧栏右键重新开启
+  // 侧栏右键不再弹出任何隐藏/显示菜单
   const navGroup = h.doc.getElementById(NAV_CONTAINER_ID);
   navGroup.dispatch('contextmenu');
-  const sbMenu = h.doc.getElementById(RELOAD_MENU_ID);
-  assert.ok(sbMenu);
-  assert.equal(sbMenu.children[0].textContent, '显示右上角重载按钮');
-  sbMenu.children[0].dispatch('click');
+  assert.equal(h.doc.getElementById(RELOAD_MENU_ID), null);
+
+  // 通过宿主 API 仍可切换按钮显隐
+  assert.equal(h.api.setReloadButtonVisible(false), false);
+  assert.equal(h.doc.getElementById(RELOAD_BTN_ID), null);
+  assert.equal(h.api.setReloadButtonVisible(true), true);
   assert.ok(h.doc.getElementById(RELOAD_BTN_ID));
-  assert.deepEqual(h.reports.at(-1), { type: 'config-toggle', key: 'titlebarReload', value: true });
 
   // dispose 清理全部注入 DOM
   h.api.dispose();
@@ -308,11 +345,113 @@ test('标题栏按钮插入在 Powertools 包装节点之前，左键/右键/二
   assert.equal(h.doc.getElementById(NAV_CONTAINER_ID), null);
 });
 
-test('showReloadButton=false 时默认不渲染按钮', () => {
-  const h = makeDomHarness({ showReloadButton: false, hasPowertools: true });
-  assert.equal(h.api.health().reloadButtonEnabled, false);
-  assert.equal(h.api.health().reloadButtonAttached, false);
+test('showReloadButton=false 且 panels=[] 时仍注入左侧栏「面板设置」并可打开 /host/settings', () => {
+  const h = makeDomHarness({ showReloadButton: false, hasPowertools: true, panels: [] });
+  const health = h.api.health();
+  assert.equal(health.reloadButtonEnabled, false);
+  assert.equal(health.reloadButtonAttached, false);
   assert.equal(h.doc.getElementById(RELOAD_BTN_ID), null);
+  assert.equal(health.navAttached, true);
+  assert.equal(health.sidebarSettingsAttached, true);
+  assert.equal(health.buttons.length, 1);
+  assert.equal(health.buttons[0].id, HOST_SETTINGS_PANEL_ID);
+  assert.equal(health.buttons[0].title, HOST_SETTINGS_TITLE);
+
+  const settingsBtn = h.doc.getElementById(SIDEBAR_SETTINGS_BTN_ID);
+  assert.ok(settingsBtn);
+  settingsBtn.dispatch('click');
+  const after = h.api.health();
+  assert.equal(after.active, HOST_SETTINGS_PANEL_ID);
+  assert.equal(after.visible, true);
+  assert.equal(after.iframeCount, 1);
+
+  const frame = h.doc.querySelector('[data-dsnp-frame="' + HOST_SETTINGS_PANEL_ID + '"]');
+  assert.ok(frame);
+  assert.ok(frame.src.startsWith('http://127.0.0.1:43210/host/settings?token='));
+});
+
+test('原生设置窗口注入独立目录「原生面板 -> 面板设置」，支持与原生项无缝切换并无损 updatePanels', () => {
+  const h = makeDomHarness({ showReloadButton: true, hasPowertools: true });
+
+  // 模拟 Antigravity 原生设置弹窗 DOM
+  const settingsSidebar = h.makeNode('div', { 'data-testid': 'settings-sidebar' });
+  const scrollList = h.makeNode('div', { class: 'flex-1 overflow-y-auto' });
+  const generalBtn = h.makeNode('button', { 'data-testid': 'settings-nav-item-General' });
+  const spacer = h.makeNode('div', { class: 'flex-1' });
+  const feedbackBtn = h.makeNode('button', { 'data-testid': 'settings-nav-item-Provide Feedback' });
+  scrollList.appendChild(generalBtn);
+  scrollList.appendChild(spacer);
+  scrollList.appendChild(feedbackBtn);
+  settingsSidebar.appendChild(scrollList);
+
+  const paneWrap = h.makeNode('div', { class: 'relative w-full h-full flex flex-col' });
+  const scroller = h.makeNode('div', { 'data-testid': 'settings-main-scroller' });
+  paneWrap.appendChild(scroller);
+
+  h.doc.body.appendChild(settingsSidebar);
+  h.doc.body.appendChild(paneWrap);
+
+  const synced = h.api.sync();
+  assert.equal(synced.nativeSettingsAttached, true);
+  assert.equal(synced.nativeSettingsActive, false);
+
+  const section = h.doc.getElementById(SETTINGS_SECTION_ID);
+  assert.ok(section);
+  assert.equal(section.parentElement, scrollList);
+  assert.equal(section.nextElementSibling, spacer, '应插入在 flex-1 占位 div 之前');
+  assert.equal(section.children[0].textContent, HOST_SETTINGS_SECTION_TITLE);
+
+  // 点击独立目录按钮：激活嵌入窗格
+  const navBtn = h.doc.getElementById(SETTINGS_NAV_ITEM_ID);
+  assert.ok(navBtn);
+  navBtn.dispatch('click');
+  assert.equal(h.api.health().nativeSettingsActive, true);
+  assert.equal(settingsSidebar.getAttribute('data-dsnp-settings-active'), 'true');
+  assert.equal(navBtn.classList.contains('is-active'), true);
+  assert.equal(navBtn.getAttribute('aria-current'), 'page');
+
+  const pane = h.doc.getElementById(SETTINGS_PANE_ID);
+  assert.ok(pane);
+  assert.equal(pane.parentElement, paneWrap);
+  assert.equal(pane.style.display, 'block');
+  assert.ok(pane.children[0].src.includes('/host/settings?token='));
+  assert.ok(pane.children[0].src.includes('&embed=settings'));
+
+  // 无损 updatePanels 变更外部面板列表：不销毁已打开的设置窗格或主 overlay 设置页
+  h.api.open(HOST_SETTINGS_PANEL_ID);
+  const afterUpdate = h.api.updatePanels([
+    { id: 'pilot', title: 'Agy-DSH通信', icon: 'data:image/svg+xml;base64,PHN2Zy8+' },
+    { id: 'memory', title: '记忆库', icon: 'data:image/svg+xml;base64,PHN2Zy8+' },
+  ], false);
+  assert.equal(afterUpdate.active, HOST_SETTINGS_PANEL_ID);
+  assert.equal(afterUpdate.nativeSettingsActive, true);
+  assert.equal(afterUpdate.reloadButtonEnabled, false);
+  assert.equal(afterUpdate.buttons.length, 3); // pilot + memory + __host_settings__
+
+  // 点击原生设置项 General：立即隐藏窗格并清除选中标记
+  generalBtn.dispatch('click');
+  assert.equal(h.api.health().nativeSettingsActive, false);
+  assert.equal(settingsSidebar.getAttribute('data-dsnp-settings-active'), null);
+  assert.equal(navBtn.classList.contains('is-active'), false);
+  assert.equal(pane.style.display, 'none');
+
+  // 再次打开并在搜索框输入文字：自动隐藏窗格
+  navBtn.dispatch('click');
+  assert.equal(h.api.health().nativeSettingsActive, true);
+  const searchInput = h.makeNode('input');
+  settingsSidebar.appendChild(searchInput);
+  searchInput.dispatch('input');
+  assert.equal(h.api.health().nativeSettingsActive, false);
+
+  // 关闭设置窗口后 sync 清理窗格
+  navBtn.dispatch('click');
+  assert.equal(h.api.health().nativeSettingsActive, true);
+  settingsSidebar.remove();
+  paneWrap.remove();
+  const afterClose = h.api.sync();
+  assert.equal(afterClose.nativeSettingsAttached, false);
+  assert.equal(afterClose.nativeSettingsActive, false);
+  assert.equal(h.doc.getElementById(SETTINGS_PANE_ID), null);
 });
 
 test('discoverSidecarLeaderPids 过滤自身/死亡/过期 PID 并去重', () => {
