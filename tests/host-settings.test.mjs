@@ -30,6 +30,14 @@ test('renderHostSettingsHtml 内嵌离线 Google Sans Flex 且符合 TCB_Style_S
   assert.ok(html.includes('hs-plugin-frame'));
   assert.ok(html.includes('ui/initialize'));
   assert.ok(html.includes('dsnpSplitEnter'));
+  assert.ok(html.includes('hs-aurora'));
+  assert.ok(html.includes('hsOrbDrift0'));
+  assert.ok(html.includes('renderPluginAurora'));
+  assert.ok(html.includes('.hs-btn::after'));
+  assert.ok(html.includes('hs-ripple'));
+  assert.ok(html.includes('hsBtnRipple'));
+  assert.ok(html.includes('SPRING_STIFFNESS = 260'));
+  assert.ok(html.includes('SPRING_DAMPING = 20'));
   assert.ok(html.includes('dsnpAuroraDrift'));
   assert.ok(html.includes('dsnpCardEnter'));
   assert.ok(html.includes('--ease-spring'));
