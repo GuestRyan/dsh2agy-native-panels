@@ -16,7 +16,7 @@ test('清单与 sidecar 声明符合插件规范', () => {
   const sidecar = json('sidecars/native-panels/sidecar.json');
   assert.equal(plugin.name, 'dsh2agy-native-panels');
   assert.equal(plugin.displayName, '原生面板宿主');
-  assert.equal(plugin.version, '1.0.0');
+  assert.equal(plugin.version, '1.1.0');
   assert.equal(plugin.logo, 'assets/logo.svg');
   const svg = fs.readFileSync(path.join(ROOT, plugin.logo), 'utf8');
   assert.match(svg, /^<svg[\s>]/);
@@ -28,13 +28,13 @@ test('清单与 sidecar 声明符合插件规范', () => {
   assert.match(pkg.engines.node, />=?20/);
   assert.deepEqual(sidecar, {
     command: 'node', args: ['main.mjs'], restart_policy: 'always', has_web_ui: false,
-    env: { NODE_USE_ENV_PROXY: '0', AGY_NATIVE_PANELS_VERSION: '1.0.0' },
+    env: { NODE_USE_ENV_PROXY: '0', AGY_NATIVE_PANELS_VERSION: '1.1.0' },
   });
   assert.ok(fs.existsSync(path.join(ROOT, 'sidecars', 'native-panels', sidecar.args[0])));
 });
 
 test('固定三面板定义、顺序、环境变量与资源 URI', () => {
-  assert.equal(registry.PLUGIN_VERSION, '1.0.0');
+  assert.equal(registry.PLUGIN_VERSION, '1.1.0');
   assert.deepEqual(registry.PANEL_IDS, ['pilot', 'memory', 'whale']);
   const pilot = registry.getRawDefinition('pilot');
   assert.equal(pilot.title, 'Agy-DSH通信');
@@ -238,7 +238,7 @@ test('1.0.0 扩展清单字段（capabilities / integration）与内置迁移 Sk
   for (const stage of ['阶段一：查重与先例评估', '阶段二：可行性与硬约束校验', '阶段三：最小适配层迁移', '阶段四：对接 `native-panels` 并激活验收']) {
     assert.ok(skillText.includes(stage), 'missing stage: ' + stage);
   }
-  assert.equal(registry.HOST_INTERFACES.version, '1.0.0');
+  assert.equal(registry.HOST_INTERFACES.version, '1.1.0');
   assert.ok(registry.SUPPORTED_INTEGRATION_MODES.includes('hybrid'));
   assert.ok(registry.RESERVED_LIFECYCLE_HOOKS.includes('onContextChange'));
 

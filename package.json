@@ -1,6 +1,6 @@
 {
   "name": "dsh2agy-native-panels",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Antigravity 原生面板宿主（本地 sidecar + CDP 注入 + 本机回环 HTTP iframe + MCP App Host 桥接 + 内置 DSH 插件迁移 Skill）",

@@ -1,7 +1,7 @@
 {
   "name": "dsh2agy-native-panels",
   "displayName": "原生面板宿主",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "把 Agy-DSH通信、记忆库、小江挂件等 MCP App 从远程沙箱迁到本机回环 HTTP iframe：本地 sidecar 常驻预热 MCP 服务，经 CDP 在 Antigravity 主窗口注入原生侧栏按钮与主视区面板，提供 MCP App Host 协议桥接、可扩展面板清单接口与内置 DSH 插件迁移 Skill。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

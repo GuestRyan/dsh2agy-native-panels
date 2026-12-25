@@ -129,7 +129,7 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
 
     const initial = await getHealth();
     assert.equal(initial.ok, true, 'injected host is healthy');
-    assert.equal(initial.version, '1.0.0');
+    assert.equal(initial.version, '1.1.0');
     assert.equal(initial.protocolVersion, '2026-01-26');
     assert.equal(initial.forceReset, true);
     assert.equal(initial.mounted, true);

@@ -64,11 +64,11 @@ test('回环 HTTP：随机会话令牌、仅本机监听、安全头与原始 HT
   const health = await call('/healthz', { token: true });
   assert.equal(health.status, 200);
   assert.equal(health.json.ok, true);
-  assert.equal(health.json.version, '1.0.0');
+  assert.equal(health.json.version, '1.1.0');
   const interfacesRes = await call('/api/interfaces', { token: true });
   assert.equal(interfacesRes.status, 200);
   assert.equal(interfacesRes.json.ok, true);
-  assert.equal(interfacesRes.json.version, '1.0.0');
+  assert.equal(interfacesRes.json.version, '1.1.0');
   assert.ok(interfacesRes.json.interfaces.endpoints.some((e) => e.path === '/api/registry/rescan'));
   assert.equal((await call('/api/interfaces')).status, 401);
   assert.equal((await call('/api/registry/rescan', { method: 'POST' })).status, 401);

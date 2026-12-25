@@ -1,6 +1,6 @@
 # dsh2agy-native-panels
 
-> 版本 `1.0.0` | Node.js `>=20` | 零第三方依赖
+> 版本 `1.1.0` | Node.js `>=20` | 零第三方依赖
 
 Antigravity 原生面板宿主：把本机 MCP App（如 Agy-DSH通信、记忆库、小江挂件）从远程沙箱迁移到本机回环 HTTP iframe，通过本地 sidecar 预热 MCP 服务，并经 CDP 在主窗口注入原生侧栏入口。
 

@@ -5,7 +5,7 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
 
 # DSH → Antigravity 插件迁移规范（dsh2agy-migrate）
 
-本技能定义从 DSH（`~/.dsh/profiles/desktop`）向 Antigravity（`~/.gemini/config/plugins/`）迁移插件的标准闭环流程，并与 `dsh2agy-native-panels`（v1.0.0）的清单发现、共享桥与热重载接口直接对接。
+本技能定义从 DSH（`~/.dsh/profiles/desktop`）向 Antigravity（`~/.gemini/config/plugins/`）迁移插件的标准闭环流程，并与 `dsh2agy-native-panels`（v1.1.0）的清单发现、共享桥与热重载接口直接对接。
 
 ## 四阶段标准流程
 
@@ -104,7 +104,7 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
 | `dsh-free-search` | 候选迁移（联网检索工具） | `mcp-only` | — |
 | `dsh-session-recycle-bin` | 候选迁移（回收站管理） | `stdio` | `onSessionStart` |
 
-## 宿主预留接口说明（v1.0.0）
+## 宿主预留接口说明（v1.1.0）
 - `GET /api/interfaces`（已启用）：返回宿主版本、活动端点、集成模式及预留钩子清单。
 - `POST /api/registry/rescan`（已启用）：立即重扫插件目录并同步进程池与 CDP 注入。
 - `POST /api/events/:hook`（预留）：供后续对接上下文变更（`onContextChange`）、配额重置（`onQuotaReset`）、会话启动（`onSessionStart`）、主题切换（`onThemeChange`）、成本心跳（`onCostTick`）、分支变化（`onBranchChange`）事件广播。
