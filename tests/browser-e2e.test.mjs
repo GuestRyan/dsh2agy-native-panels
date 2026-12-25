@@ -138,7 +138,7 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
     assert.equal(initial.overlayConnected, true);
     assert.equal(initial.visible, false);
     assert.equal(initial.iframeCount, 0, '首次点击前不创建 iframe');
-    assert.deepEqual(initial.navOrder, ['[new-conversation-button]', '[automations-button]', 'div', 'span', '[native-panels]', '[plugin-nav-items]']);
+    assert.deepEqual(initial.navOrder, ['[new-conversation-button]', '[automations-button]', 'div', '[native-panels]', 'span', '[plugin-nav-items]']);
     assert.deepEqual(initial.buttons.map((b) => [b.id, b.title, b.connected]), [['pilot', 'Agy-DSH通信', true], ['memory', '记忆库', true], ['whale', '小江挂件', true]]);
     for (const button of initial.buttons) {
       assert.equal(button.height, '32px'); assert.equal(button.fontSize, '14px'); assert.equal(button.gap, '8px');
@@ -150,9 +150,9 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
       var nav=document.querySelector('[data-testid=sidebar-navigation-items]'); var host=document.getElementById('dsh-native-panels-nav');
       var plugins=document.querySelector('[data-testid=plugin-nav-items]'); var main=document.getElementById('main');
       var mr=main.getBoundingClientRect(); var b=document.querySelector('[data-dsnp-panel=pilot]');
-      return { parent:host.parentElement===nav, afterManagement:host.previousElementSibling.contains(document.querySelector('[data-testid=agy-management-trigger]')), beforePlugins:host.nextElementSibling===plugins, pluginItems:plugins.children.length, pluginHtmlUnchanged:plugins.innerHTML===window.__fixture.pluginHtml, labels:Array.from(host.querySelectorAll('.dsnp-nav-label')).map(function(e){return e.textContent;}), icons:Array.from(host.querySelectorAll('.dsnp-nav-icon')).map(function(e){return {complete:e.complete,width:e.naturalWidth,src:e.src.slice(0,30)};}), mainRect:{left:Math.round(mr.left),top:Math.round(mr.top),width:Math.round(mr.width),height:Math.round(mr.height)}, buttonTag:b.tagName, buttonType:b.type };
+      return { parent:host.parentElement===nav, beforeManagement:host.nextElementSibling.contains(document.querySelector('[data-testid=agy-management-trigger]')), beforePlugins:host.nextElementSibling.nextElementSibling===plugins, pluginItems:plugins.children.length, pluginHtmlUnchanged:plugins.innerHTML===window.__fixture.pluginHtml, labels:Array.from(host.querySelectorAll('.dsnp-nav-label')).map(function(e){return e.textContent;}), icons:Array.from(host.querySelectorAll('.dsnp-nav-icon')).map(function(e){return {complete:e.complete,width:e.naturalWidth,src:e.src.slice(0,30)};}), mainRect:{left:Math.round(mr.left),top:Math.round(mr.top),width:Math.round(mr.width),height:Math.round(mr.height)}, buttonTag:b.tagName, buttonType:b.type };
     })()`);
-    assert.equal(dom.parent, true); assert.equal(dom.afterManagement, true); assert.equal(dom.beforePlugins, true);
+    assert.equal(dom.parent, true); assert.equal(dom.beforeManagement, true); assert.equal(dom.beforePlugins, true);
     assert.equal(dom.pluginItems, 3); assert.equal(dom.pluginHtmlUnchanged, true, '不改动 React 管理的插件导航子树');
     assert.deepEqual(dom.labels, ['Agy-DSH通信', '记忆库', '小江挂件']); assert.equal(dom.buttonTag, 'BUTTON'); assert.equal(dom.buttonType, 'button');
     assert.ok(dom.icons.every((icon) => icon.complete && icon.width > 0 && icon.src.startsWith('data:image/')), '三个图标均在真实浏览器解码成功');
@@ -172,7 +172,7 @@ test('真实 Chromium：本地 iframe、导航插入、鼠标切换、保活与�
     await mouse('mousePressed', pilotCenter.x, pilotCenter.y, { button: 'left', buttons: 1, clickCount: 1 });
     await mouse('mouseReleased', pilotCenter.x, pilotCenter.y, { button: 'left', buttons: 0, clickCount: 1 });
     await pause(() => bridgeOf('pilot') && bridgeOf('pilot').connected && bridgeOf('pilot').initialized, 'pilot MCP Apps handshake');
-    await pause(async () => { const h = await getHealth(); return h.active === 'pilot' && h.visible && h.activeLoaded && h.delivered >= 1 ? h : null; }, 'pilot iframe load and tool-result delivery');
+    await pause(async () => { const h = await getHealth(); return h.active === 'pilot' && h.visible && h.activeLoaded && h.delivered >= 1 && h.appMessages >= 2 && (bridgeOf('pilot')?.handled || 0) >= 2 ? h : null; }, 'pilot iframe load and tool-result delivery');
     const opened = await getHealth();
     assert.equal(opened.iframeCount, 1); assert.equal(opened.lastOpen.panelId, 'pilot'); assert.equal(opened.lastOpen.created, true); assert.equal(opened.lastOpen.mode, 'create');
     assert.equal(opened.buttons[0].active, true); assert.equal(opened.buttons[0].background, settledHover.buttons[0].background);

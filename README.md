@@ -1,4 +1,4 @@
-﻿# dsh2agy-native-panels
+# dsh2agy-native-panels
 
 > 版本 `1.0.0` | Node.js `>=20` | 零第三方依赖
 
@@ -7,6 +7,8 @@ Antigravity 原生面板宿主：把本机 MCP App（如 Agy-DSH通信、记忆�
 ## 主要功能
 
 - **声明式面板发现**：扫描 `~/.gemini/config/plugins/*/native-panel.json` 动态加载面板，未提供清单时保留三款内建兼容定义（`pilot`、`memory`、`whale`）。
+- **统一视觉规范（`TCB_Style_S1`）与离线字体**：内置 `assets/fonts/` Google Sans Flex 可变字体并通过 `lib/panel-style-spec.mjs` 注入 Base64 `@font-face`、深空/瓷白双主题、三层液态玻璃与 6 色 Mood 色盘（详见 [docs/PANEL_STYLE_SPEC.md](docs/PANEL_STYLE_SPEC.md)）。
+- **侧栏隔离约束**：各 `dsh2agy-*` 插件在未安装 `dsh2agy-native-panels` 时不暴露独立侧边栏设置入口，统一由本宿主接管。
 - **双模传输**：优先连接上游插件的共享 HTTP 桥（`native-bridge.json`），中断或未就绪时自动回退私有 stdio 子进程，恢复后自动切回。
 - **内置迁移 Skill**：`skills/dsh2agy-migrate/SKILL.md` 提供标准化四阶段迁移流程（查重 → 校验可行性 → 最小适配层迁移 → 对接面板并激活验收），附带 DSH 插件迁移参考表。
 - **可扩展接口**：支持 `capabilities` 与 `integration` 清单扩展字段，提供热重扫与接口查询 HTTP 端点。
@@ -65,6 +67,8 @@ tests/                            单元、集成与 Chromium E2E 测试
     "resourceUriFallback": null,
     "initTool": "demo_open_ui",
     "initArgs": {},
+    "mood": "blue",
+    "styleSpec": "tcb-style-s1",
     "bridgeFile": "~/.gemini/antigravity/plugin_data/dsh2agy-demo/native-bridge.json"
   }
 }

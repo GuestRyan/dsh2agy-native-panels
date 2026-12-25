@@ -24,6 +24,8 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
    - DSH 或 Electron 专有运行时导入（典型案例：`dsh-prime-memory@0.36.2+` 经传递依赖导入 `@deepseek-ai/dsh-llm`）。
    - 原生模块（`.node`）、系统权限、子进程常驻需求或外部二进制依赖。
 2. **MCP App 资源契约**：确认是否能暴露符合 `ui://<id>/app.html` 的单页 HTML 资源及无副作用（或幂等）的初始化工具（`initTool`）。
+   - 未安装 `dsh2agy-native-panels` 时，插件**不得**在工具 `_meta` 声明 `com.google.antigravity/ui.entrypoints`，也不得在常驻 `sidecar.json` 启用 `has_web_ui: true` 或 `ui_config`。
+   - 面板视觉与动效须符合 `docs/PANEL_STYLE_SPEC.md`（`TCB_Style_S1` 液态玻璃规范、离线 Google Sans Flex 字体、`panel.mood` 声明与零 `transition: all` / `scale(0)` / `ease-in`）。
 3. **数据与安全边界**：明确持久化目录（优先隔离至 `~/.gemini/antigravity/plugin_data/<plugin-id>/`），确认不写入 DSH 生产配置、不回显凭据令牌、不绑定非回环地址。
 4. **集成模式选型**：在 `SUPPORTED_INTEGRATION_MODES` 中选定一种：
    - `hybrid`（默认推荐）：优先连接上游共享 HTTP 桥（`native-bridge.json`），失败时回退私有 stdio。
@@ -69,6 +71,8 @@ description: 将 DeepSeek Harness (DSH) 插件规范化迁移至 Antigravity (AG
        "resourceUriFallback": null,
        "initTool": "example_open_ui",
        "initArgs": {},
+       "mood": "blue",
+       "styleSpec": "tcb-style-s1",
        "bridgeFile": "~/.gemini/antigravity/plugin_data/dsh2agy-example/native-bridge.json"
      }
    }

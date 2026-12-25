@@ -33,7 +33,7 @@ export async function startNativePanelsHost(options = {}) {
     id: panel.id, title: panel.title, icon: createHash('sha256').update(String(panel.icon || '')).digest('hex'),
     command: panel.command, args: panel.args, env: panel.env, cwd: panel.cwd, resourceUri: panel.resourceUri,
     resourceUriFallback: panel.resourceUriFallback, initTool: panel.initTool, initArgs: panel.initArgs,
-    bridgeFile: panel.bridgeFile, order: panel.order, manifestSource: panel.manifestSource,
+    bridgeFile: panel.bridgeFile, order: panel.order, mood: panel.mood || null, styleSpec: panel.styleSpec || null, manifestSource: panel.manifestSource,
     enabled: panel.enabled, iconSource: panel.iconSource,
     capabilities: panel.capabilities || [], integration: panel.integration || null,
   })));
