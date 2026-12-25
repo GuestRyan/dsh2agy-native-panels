@@ -102,7 +102,7 @@ test('启停配置默认全开、原子写入与损坏回退', (t) => {
   const dataDir = tempDir(t);
   const env = { AGY_NATIVE_PANELS_DATA_DIR: dataDir, AGY_NATIVE_PANELS_PLUGINS_DIR: tempDir(t, 'dsnp-reg-plugins-') };
   assert.equal(registry.pluginDataDir(env), dataDir);
-  assert.deepEqual(registry.defaultConfig(), { version: 1, enabled: { pilot: true, memory: true, whale: true }, panels: {} });
+  assert.deepEqual(registry.defaultConfig(), { version: 1, enabled: { pilot: true, memory: true, whale: true }, panels: {}, titlebarReload: true });
   const file = registry.ensureConfigFile({ env, dataDir });
   assert.equal(file, path.join(dataDir, 'config.json'));
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).enabled.memory, true);

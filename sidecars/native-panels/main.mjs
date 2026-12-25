@@ -4,12 +4,13 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  PLUGIN_ID, PLUGIN_VERSION, pluginDataDir, configFilePath, ensureConfigFile, readConfig, createRegistry, normalizeConfig,
+  PLUGIN_ID, PLUGIN_VERSION, pluginDataDir, configFilePath, ensureConfigFile, readConfig, writeConfig, createRegistry, normalizeConfig,
 } from '../../lib/panel-registry.mjs';
 import { ensureDir } from '../../lib/fs-util.mjs';
 import { McpStdioPool } from '../../lib/mcp-stdio-pool.mjs';
 import { LocalPanelHttpHost } from '../../lib/local-http-host.mjs';
 import { CdpPanelHost } from '../../lib/cdp-panel-host.mjs';
+import { createReloadController } from '../../lib/reload-controller.mjs';
 
 function defaultLog(message) {
   try { process.stderr.write('[' + PLUGIN_ID + ' ' + new Date().toISOString() + '] ' + message + '\n'); } catch { /* 忽略日志写入失败 */ }
@@ -42,6 +43,27 @@ export async function startNativePanelsHost(options = {}) {
   let lastPanelsSignature = signatureFor(initialPanels);
   const pool = new McpStdioPool({ panels: initialPanels, env, log, ...poolOptions });
   let reloadConfig = async () => {};
+  let reloadController = null;
+  let panelHost = null;
+  const updateHostConfig = async (patch = {}) => {
+    const cur = readConfig({ env, dataDir });
+    const next = { ...cur };
+    if (typeof patch.titlebarReload === 'boolean') next.titlebarReload = patch.titlebarReload;
+    if (patch.enabled && typeof patch.enabled === 'object' && !Array.isArray(patch.enabled)) {
+      next.enabled = { ...cur.enabled, ...patch.enabled };
+    }
+    const saved = writeConfig(next, { env, dataDir });
+    await reloadConfig();
+    if (panelHost && panelHost.renderer && panelHost.attached && typeof saved.titlebarReload === 'boolean') {
+      try {
+        await panelHost.renderer.evaluate(
+          '(function(){ var a = window.__dshNativePanels; if (a && typeof a.setReloadButtonVisible === "function") a.setReloadButtonVisible(' + (saved.titlebarReload ? 'true' : 'false') + '); })()',
+          { awaitPromise: false },
+        );
+      } catch { /* ignore */ }
+    }
+    return saved;
+  };
   const httpHost = new LocalPanelHttpHost({
     pool,
     log,
@@ -49,10 +71,38 @@ export async function startNativePanelsHost(options = {}) {
       await reloadConfig();
       return registry.panels();
     },
+    onReload: (mode) => reloadController.execute(mode),
+    onGetConfig: () => readConfig({ env, dataDir }),
+    onUpdateConfig: (patch) => updateHostConfig(patch),
     ...httpOptions,
   });
   await httpHost.start();
-  const panelHost = new CdpPanelHost({ pool, httpHost, env, dataDir, log, ...hostOptions });
+  panelHost = new CdpPanelHost({
+    pool,
+    httpHost,
+    env,
+    dataDir,
+    log,
+    getShowReloadButton: () => readConfig({ env, dataDir }).titlebarReload !== false,
+    onReloadRequest: (mode) => reloadController.execute(mode),
+    onConfigToggle: async ({ key, value }) => {
+      if (key === 'titlebarReload' && typeof value === 'boolean') {
+        await updateHostConfig({ titlebarReload: value });
+      }
+    },
+    ...hostOptions,
+  });
+  reloadController = createReloadController({
+    env,
+    dataDir,
+    pool,
+    httpHost,
+    panelHost,
+    onRescan: () => reloadConfig(),
+    onSelfExit: typeof options.onSelfExit === 'function' ? options.onSelfExit : null,
+    log,
+    ...(options.reloadOptions || {}),
+  });
   const configFile = configFilePath(dataDir);
   let stopped = false;
   let stopping = null;
@@ -126,10 +176,10 @@ export async function startNativePanelsHost(options = {}) {
     return stopping;
   };
   return {
-    pluginId: PLUGIN_ID, version: PLUGIN_VERSION, dataDir, configFile, registry, pool, httpHost, panelHost,
+    pluginId: PLUGIN_ID, version: PLUGIN_VERSION, dataDir, configFile, registry, pool, httpHost, panelHost, reloadController,
     get warmPromise() { return warmPromise; },
-    health() { return { service: PLUGIN_ID, version: PLUGIN_VERSION, pid: process.pid, httpOrigin: httpHost.origin, uptimeMs: httpHost.startedAt ? Date.now() - httpHost.startedAt : 0, host: panelHost.health() }; },
-    reloadConfig, stop,
+    health() { return { service: PLUGIN_ID, version: PLUGIN_VERSION, pid: process.pid, httpOrigin: httpHost.origin, uptimeMs: httpHost.startedAt ? Date.now() - httpHost.startedAt : 0, config: readConfig({ env, dataDir }), host: panelHost.health() }; },
+    reloadConfig, updateHostConfig, stop,
   };
 }
 
@@ -146,15 +196,20 @@ function isEntryPoint() {
 async function runCli() {
   const log = defaultLog;
   let runtime;
-  try { runtime = await startNativePanelsHost({ log }); }
-  catch (err) { log('fatal startup error: ' + String(err && err.stack || err)); process.exitCode = 1; return; }
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
     log('received ' + signal + ', shutting down');
+    if (!runtime) { process.exit(0); return; }
     runtime.stop().then(() => { process.exit(0); }).catch((err) => { log('shutdown error: ' + String(err && err.message || err)); process.exit(1); });
   };
+  try {
+    runtime = await startNativePanelsHost({
+      log,
+      onSelfExit: (reason) => shutdown(reason),
+    });
+  } catch (err) { log('fatal startup error: ' + String(err && err.stack || err)); process.exitCode = 1; return; }
   process.once('SIGINT', () => shutdown('SIGINT'));
   process.once('SIGTERM', () => shutdown('SIGTERM'));
   process.once('SIGHUP', () => shutdown('SIGHUP'));

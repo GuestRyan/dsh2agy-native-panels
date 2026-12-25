@@ -8,6 +8,7 @@ Antigravity 原生面板宿主：把本机 MCP App（如 Agy-DSH通信、记忆�
 
 - **声明式面板发现**：扫描 `~/.gemini/config/plugins/*/native-panel.json` 动态加载面板，未提供清单时保留三款内建兼容定义（`pilot`、`memory`、`whale`）。
 - **统一视觉规范（`TCB_Style_S1`）与离线字体**：内置 `assets/fonts/` Google Sans Flex 可变字体并通过 `lib/panel-style-spec.mjs` 注入 Base64 `@font-face`、深空/瓷白双主题、三层液态玻璃与 6 色 Mood 色盘（详见 [docs/PANEL_STYLE_SPEC.md](docs/PANEL_STYLE_SPEC.md)）。
+- **右上角热重载按钮（可开关，`titlebarReload`）**：默认在 Antigravity 标题栏 Powertools 图标左侧注入 28×28 热重载按钮。左键不断对话热重载全部 `dsh2agy-*` 侧车与面板；右键菜单提供「热重载插件侧车与面板 / 刷新当前界面 / 重启 Antigravity（二次点击确认）/ 隐藏右上角重载按钮」。隐藏后可在左侧栏原生面板组右键一键重新开启，也可通过 `GET/PUT /api/config` 读写 `titlebarReload`。
 - **侧栏隔离约束**：各 `dsh2agy-*` 插件在未安装 `dsh2agy-native-panels` 时不暴露独立侧边栏设置入口，统一由本宿主接管。
 - **双模传输**：优先连接上游插件的共享 HTTP 桥（`native-bridge.json`），中断或未就绪时自动回退私有 stdio 子进程，恢复后自动切回。
 - **内置迁移 Skill**：`skills/dsh2agy-migrate/SKILL.md` 提供标准化四阶段迁移流程（查重 → 校验可行性 → 最小适配层迁移 → 对接面板并激活验收），附带 DSH 插件迁移参考表。
@@ -39,6 +40,8 @@ tests/                            单元、集成与 Chromium E2E 测试
 | `GET` | `/panel/:id` | 返回注入宿主桥脚本的回环 HTML iframe |
 | `GET` | `/api/interfaces` | 查询宿主版本、接口、模式与预留钩子 |
 | `POST` | `/api/registry/rescan` | 立即重扫插件目录并热更新 |
+| `POST` | `/api/reload` | 触发热重载（`mode`: `plugins` / `page` / `app`） |
+| `GET` / `PUT` | `/api/config` | 读取或更新宿主配置（含 `titlebarReload` 开关） |
 
 预留事件端点：`POST /api/events/:hook`（`onContextChange`、`onQuotaReset`、`onSessionStart`、`onThemeChange`、`onCostTick`、`onBranchChange`）。
 
